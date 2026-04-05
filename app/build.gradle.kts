@@ -28,15 +28,16 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release-keystore.jks")
-            storePassword = "android"
+            storePassword = project.findProperty("RELEASE_STORE_PASSWORD") as? String ?: ""
             keyAlias = "release"
-            keyPassword = "android"
+            keyPassword = project.findProperty("RELEASE_KEY_PASSWORD") as? String ?: ""
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

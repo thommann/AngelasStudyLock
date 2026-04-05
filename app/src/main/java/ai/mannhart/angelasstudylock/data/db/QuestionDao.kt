@@ -88,6 +88,12 @@ interface QuestionDao {
 
     @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IN (:albumIds) AND (lastAnsweredAt IS NULL OR lastAnsweredAt < :cutoff) ORDER BY RANDOM() LIMIT 1")
     suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>, cutoff: Long): Question?
+
+    @Query("SELECT COUNT(*) FROM questions WHERE isFlagged = 0 AND albumBucket != 'FLAGGED'")
+    suspend fun getStudyableCount(): Int
+
+    @Query("SELECT COUNT(*) FROM questions WHERE isFlagged = 0 AND albumBucket != 'FLAGGED' AND albumId IN (:albumIds)")
+    suspend fun getStudyableCountForAlbums(albumIds: List<Long>): Int
 }
 
 data class StatusCount(

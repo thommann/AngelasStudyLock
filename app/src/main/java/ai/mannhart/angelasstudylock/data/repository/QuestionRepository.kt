@@ -135,6 +135,11 @@ class QuestionRepository @Inject constructor(
         questionDao.getRandomByStatusAndAlbumIds(status, albumIds, cutoff)
     }
 
+    suspend fun getStudyableCount(): Int = questionDao.getStudyableCount()
+
+    suspend fun getStudyableCountForAlbums(albumIds: List<Long>): Int =
+        questionDao.getStudyableCountForAlbums(albumIds)
+
     suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
         val prefix = "$albumName::%"
         return weightedRandomQuestion { status, cutoff ->

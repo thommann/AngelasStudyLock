@@ -30,6 +30,7 @@ data class StudyState(
     val lastEarnedAmount: Int = 0,
     val isLoading: Boolean = true,
     val noQuestionsAvailable: Boolean = false,
+    val allOnCooldown: Boolean = false,
     val showFlagDialog: Boolean = false,
     val usedTodayMinutes: Long = 0,
     val usedThisHourMinutes: Long = 0,
@@ -148,12 +149,21 @@ class StudyViewModel @Inject constructor(
         } else {
             questionRepository.getNextQuestion()
         }
+        val onCooldown = if (question == null) {
+            val studyableCount = if (selectedIds.isNotEmpty()) {
+                questionRepository.getStudyableCountForAlbums(selectedIds.toList())
+            } else {
+                questionRepository.getStudyableCount()
+            }
+            studyableCount > 0
+        } else false
         _state.update {
             it.copy(
                 currentQuestion = question,
                 isAnswerRevealed = false,
                 isLoading = false,
-                noQuestionsAvailable = question == null
+                noQuestionsAvailable = question == null,
+                allOnCooldown = onCooldown
             )
         }
     }

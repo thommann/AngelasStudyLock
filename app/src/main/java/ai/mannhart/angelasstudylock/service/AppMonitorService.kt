@@ -91,6 +91,7 @@ class AppMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         overlayManager = BlockOverlayManager(this)
 
         val filter = IntentFilter().apply {
@@ -383,6 +384,7 @@ class AppMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isRunning = false
         isMonitoring = false
         overlayManager?.hideBlockScreen()
         try {
@@ -395,6 +397,8 @@ class AppMonitorService : Service() {
     companion object {
         private const val TAG = "AppMonitorService"
         private const val NOTIFICATION_ID = 1001
+        @Volatile var isRunning = false
+            private set
 
         fun start(context: Context) {
             val intent = Intent(context, AppMonitorService::class.java)

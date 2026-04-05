@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import ai.mannhart.angelasstudylock.data.db.AppDatabase
+import ai.mannhart.angelasstudylock.service.AppMonitorService
+import kotlinx.coroutines.delay
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
@@ -264,11 +266,13 @@ class AlbumViewModel @Inject constructor(
             usageRepository.setMinutesPerCorrect(1)
             usageRepository.setStreakLength(10)
             usageRepository.setStreakBonus(10)
+            AppMonitorService.stop(context)
             database.close()
             context.deleteDatabase("studylock.db")
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             context.startActivity(intent)
+            delay(200)
             Runtime.getRuntime().exit(0)
         }
     }

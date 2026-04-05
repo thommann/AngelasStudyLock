@@ -256,4 +256,12 @@ class FakeQuestionDao : QuestionDao {
     override suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>, cutoff: Long): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId in albumIds && !it.isFlagged }.randomOrNull()
     }
+
+    override suspend fun getStudyableCount(): Int {
+        return allQuestions.count { !it.isFlagged && it.studyStatus != StudyStatus.FLAGGED }
+    }
+
+    override suspend fun getStudyableCountForAlbums(albumIds: List<Long>): Int {
+        return allQuestions.count { !it.isFlagged && it.studyStatus != StudyStatus.FLAGGED && it.albumId in albumIds }
+    }
 }

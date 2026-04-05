@@ -56,6 +56,9 @@ object AnkiImporter {
                 while (entry != null) {
                     if (!entry.isDirectory) {
                         val outFile = File(destDir, entry.name)
+                        require(outFile.canonicalPath.startsWith(destDir.canonicalPath + File.separator)) {
+                            "Zip entry escapes destination: ${entry.name}"
+                        }
                         outFile.parentFile?.mkdirs()
                         FileOutputStream(outFile).use { out ->
                             zip.copyTo(out)

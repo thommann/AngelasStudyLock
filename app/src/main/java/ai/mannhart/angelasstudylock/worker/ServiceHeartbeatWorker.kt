@@ -1,6 +1,5 @@
 package ai.mannhart.angelasstudylock.worker
 
-import android.app.ActivityManager
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -20,16 +19,9 @@ class ServiceHeartbeatWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val serviceEnabled = usagePreferences.serviceEnabled.first()
-        if (serviceEnabled && !isServiceRunning()) {
+        if (serviceEnabled && !AppMonitorService.isRunning) {
             AppMonitorService.start(applicationContext)
         }
         return Result.success()
-    }
-
-    private fun isServiceRunning(): Boolean {
-        val am = applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        @Suppress("DEPRECATION")
-        return am.getRunningServices(Integer.MAX_VALUE)
-            .any { it.service.className == AppMonitorService::class.java.name }
     }
 }
