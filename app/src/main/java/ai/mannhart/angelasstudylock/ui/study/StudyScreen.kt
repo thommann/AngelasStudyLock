@@ -28,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,7 +135,11 @@ fun StudyScreen(
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TriStateCheckbox(
-                                        state = if (selectedCount == 0) ToggleableState.On else ToggleableState.Off,
+                                        state = when {
+                                            selectedCount == 0 -> ToggleableState.On
+                                            selectedCount == state.albums.size -> ToggleableState.Off
+                                            else -> ToggleableState.Indeterminate
+                                        },
                                         onClick = { viewModel.selectAllAlbums() }
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -173,17 +176,10 @@ fun StudyScreen(
                                         modifier = Modifier.padding(start = (depth * 24).dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        if (hasChildren) {
-                                            TriStateCheckbox(
-                                                state = toggleState,
-                                                onClick = { viewModel.toggleAlbum(album) }
-                                            )
-                                        } else {
-                                            Checkbox(
-                                                checked = album.id in state.selectedAlbumIds,
-                                                onCheckedChange = { viewModel.toggleAlbum(album) }
-                                            )
-                                        }
+                                        TriStateCheckbox(
+                                            state = toggleState,
+                                            onClick = { viewModel.toggleAlbum(album) }
+                                        )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = leaf,
