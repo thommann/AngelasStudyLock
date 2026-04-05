@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.service.AppMonitorService
 import kotlinx.coroutines.delay
 import ai.mannhart.angelasstudylock.data.model.Album
@@ -51,8 +50,7 @@ class AlbumViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val questionRepository: QuestionRepository,
     private val albumRepository: AlbumRepository,
-    private val usageRepository: UsageRepository,
-    private val database: AppDatabase
+    private val usageRepository: UsageRepository
 ) : ViewModel() {
 
     val state: StateFlow<AlbumsScreenState> = combine(
@@ -267,7 +265,8 @@ class AlbumViewModel @Inject constructor(
             usageRepository.setStreakLength(10)
             usageRepository.setStreakBonus(10)
             AppMonitorService.stop(context)
-            database.close()
+            // Don't close() the database — other Hilt singletons still hold references.
+            // Just delete it; the process kill below ensures clean state on restart.
             context.deleteDatabase("studylock.db")
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
