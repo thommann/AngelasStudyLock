@@ -36,31 +36,39 @@ object UsageStatsHelper {
         return stats?.maxByOrNull { it.lastTimeUsed }?.packageName
     }
 
-    fun getUsageForPackageToday(context: Context, packageName: String): Duration {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+    private fun getTodayStartMillis(): Long {
         val zone = ZoneId.systemDefault()
         val resetTime = LocalDate.now().atTime(LocalTime.of(3, 0))
-        val startMillis = if (LocalTime.now().isBefore(LocalTime.of(3, 0))) {
+        return if (LocalTime.now().isBefore(LocalTime.of(3, 0))) {
             resetTime.minusDays(1).atZone(zone).toInstant().toEpochMilli()
         } else {
             resetTime.atZone(zone).toInstant().toEpochMilli()
         }
-        val now = System.currentTimeMillis()
+    }
 
-        val stats = usm.queryAndAggregateUsageStats(startMillis, now)
-        val totalMs = stats[packageName]?.totalTimeInForeground ?: 0L
+    private fun getHourStartMillis(): Long {
+        val zone = ZoneId.systemDefault()
+        val hourStart = LocalDate.now().atTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
+        return hourStart.atZone(zone).toInstant().toEpochMilli()
+    }
+
+    fun getTotalBlockedUsageToday(context: Context, blockedPackages: List<String>): Duration {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val stats = usm.queryAndAggregateUsageStats(getTodayStartMillis(), System.currentTimeMillis())
+        var totalMs = 0L
+        for (pkg in blockedPackages) {
+            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
+        }
         return Duration.ofMillis(totalMs)
     }
 
-    fun getUsageForPackageThisHour(context: Context, packageName: String): Duration {
+    fun getTotalBlockedUsageThisHour(context: Context, blockedPackages: List<String>): Duration {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val zone = ZoneId.systemDefault()
-        val hourStart = LocalDate.now().atTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
-        val startMillis = hourStart.atZone(zone).toInstant().toEpochMilli()
-        val now = System.currentTimeMillis()
-
-        val stats = usm.queryAndAggregateUsageStats(startMillis, now)
-        val totalMs = stats[packageName]?.totalTimeInForeground ?: 0L
+        val stats = usm.queryAndAggregateUsageStats(getHourStartMillis(), System.currentTimeMillis())
+        var totalMs = 0L
+        for (pkg in blockedPackages) {
+            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
+        }
         return Duration.ofMillis(totalMs)
     }
 }

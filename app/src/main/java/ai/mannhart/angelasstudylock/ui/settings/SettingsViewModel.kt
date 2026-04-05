@@ -38,6 +38,9 @@ data class SettingsState(
     val dailyLimits: List<DailyLimit> = emptyList(),
     val hourlyLimits: List<HourlyLimit> = emptyList(),
     val scheduleEntries: List<BlockScheduleEntry> = emptyList(),
+    val minutesPerCorrect: Int = 1,
+    val streakLength: Int = 10,
+    val streakBonus: Int = 10,
     val showAppPicker: Boolean = false,
     val showQuestionImport: Boolean = false,
     val showScheduleEditor: Boolean = false,
@@ -53,7 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val questionRepository: QuestionRepository
 ) : ViewModel() {
 
-    val state: StateFlow<SettingsState> = combine(
+    private val blockingState = combine(
         usageRepository.serviceEnabled,
         blockConfigRepository.getBlockedApps(),
         blockConfigRepository.getDailyLimits(),
@@ -66,6 +69,22 @@ class SettingsViewModel @Inject constructor(
             dailyLimits = daily,
             hourlyLimits = hourly,
             scheduleEntries = schedule
+        )
+    }
+
+    private val rewardState = combine(
+        usageRepository.minutesPerCorrect,
+        usageRepository.streakLength,
+        usageRepository.streakBonus
+    ) { perCorrect, streakLen, bonus ->
+        Triple(perCorrect, streakLen, bonus)
+    }
+
+    val state: StateFlow<SettingsState> = combine(blockingState, rewardState) { blocking, (perCorrect, streakLen, bonus) ->
+        blocking.copy(
+            minutesPerCorrect = perCorrect,
+            streakLength = streakLen,
+            streakBonus = bonus
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsState())
 
@@ -157,6 +176,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             blockConfigRepository.deleteScheduleEntry(id)
         }
+    }
+
+    fun setMinutesPerCorrect(minutes: Int) {
+        viewModelScope.launch { usageRepository.setMinutesPerCorrect(minutes) }
+    }
+
+    fun setStreakLength(length: Int) {
+        viewModelScope.launch { usageRepository.setStreakLength(length) }
+    }
+
+    fun setStreakBonus(bonus: Int) {
+        viewModelScope.launch { usageRepository.setStreakBonus(bonus) }
     }
 
     fun showQuestionImport() {

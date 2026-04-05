@@ -102,8 +102,8 @@ class BlockOverlayManager(private val context: Context) {
             val stats = buildString {
                 append(blockReason)
                 append("\n")
-                append("\nDaily limit: ${usedMinutes}m used / ${dailyLimitMinutes}m allowed")
-                append("\nHourly limit: ${usedMinutesThisHour}m used / ${hourlyLimitMinutes}m allowed")
+                append("\nAll blocked apps today: ${usedMinutes}m / ${dailyLimitMinutes}m")
+                append("\nAll blocked apps this hour: ${usedMinutesThisHour}m / ${hourlyLimitMinutes}m")
                 if (earnedMinutes > 0) {
                     append("\nEarned bonus: +${earnedMinutes}m")
                 }

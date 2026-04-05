@@ -254,6 +254,39 @@ fun SettingsScreen(
 
             // Questions
             item {
+                SettingsCard(title = "Rewards") {
+                    Text(
+                        "Configure how many minutes are earned per correct answer",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LimitRow(
+                        label = "Per correct",
+                        value = state.minutesPerCorrect,
+                        onValueChange = { viewModel.setMinutesPerCorrect(it) }
+                    )
+                    LimitRow(
+                        label = "Streak",
+                        value = state.streakLength,
+                        onValueChange = { viewModel.setStreakLength(it) }
+                    )
+                    LimitRow(
+                        label = "Bonus",
+                        value = state.streakBonus,
+                        onValueChange = { viewModel.setStreakBonus(it) }
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "Every ${state.streakLength} correct in a row → +${state.streakBonus}m bonus",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Questions
+            item {
                 SettingsCard(title = "Questions") {
                     OutlinedButton(
                         onClick = { viewModel.showQuestionImport() },

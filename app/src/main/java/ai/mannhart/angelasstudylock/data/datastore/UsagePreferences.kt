@@ -26,12 +26,22 @@ class UsagePreferences @Inject constructor(
         val TOTAL_ANSWERED_TODAY = intPreferencesKey("total_answered_today")
         val LAST_RESET_DATE = stringPreferencesKey("last_reset_date")
         val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
+        val MINUTES_PER_CORRECT = intPreferencesKey("minutes_per_correct")
+        val STREAK_LENGTH = intPreferencesKey("streak_length")
+        val STREAK_BONUS = intPreferencesKey("streak_bonus")
+
+        const val DEFAULT_MINUTES_PER_CORRECT = 1
+        const val DEFAULT_STREAK_LENGTH = 10
+        const val DEFAULT_STREAK_BONUS = 10
     }
 
     val earnedMinutes: Flow<Int> = dataStore.data.map { it[EARNED_MINUTES] ?: 0 }
     val currentStreak: Flow<Int> = dataStore.data.map { it[CURRENT_STREAK] ?: 0 }
     val totalAnsweredToday: Flow<Int> = dataStore.data.map { it[TOTAL_ANSWERED_TODAY] ?: 0 }
     val serviceEnabled: Flow<Boolean> = dataStore.data.map { it[SERVICE_ENABLED] ?: false }
+    val minutesPerCorrect: Flow<Int> = dataStore.data.map { it[MINUTES_PER_CORRECT] ?: DEFAULT_MINUTES_PER_CORRECT }
+    val streakLength: Flow<Int> = dataStore.data.map { it[STREAK_LENGTH] ?: DEFAULT_STREAK_LENGTH }
+    val streakBonus: Flow<Int> = dataStore.data.map { it[STREAK_BONUS] ?: DEFAULT_STREAK_BONUS }
 
     suspend fun addEarnedMinutes(minutes: Int) {
         dataStore.edit { prefs ->
@@ -60,6 +70,18 @@ class UsagePreferences @Inject constructor(
 
     suspend fun setServiceEnabled(enabled: Boolean) {
         dataStore.edit { it[SERVICE_ENABLED] = enabled }
+    }
+
+    suspend fun setMinutesPerCorrect(minutes: Int) {
+        dataStore.edit { it[MINUTES_PER_CORRECT] = minutes.coerceAtLeast(1) }
+    }
+
+    suspend fun setStreakLength(length: Int) {
+        dataStore.edit { it[STREAK_LENGTH] = length.coerceAtLeast(2) }
+    }
+
+    suspend fun setStreakBonus(bonus: Int) {
+        dataStore.edit { it[STREAK_BONUS] = bonus.coerceAtLeast(1) }
     }
 
     suspend fun resetDaily() {

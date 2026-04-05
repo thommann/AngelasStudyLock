@@ -14,16 +14,22 @@ class UsageRepository @Inject constructor(
     val currentStreak: Flow<Int> = usagePreferences.currentStreak
     val totalAnsweredToday: Flow<Int> = usagePreferences.totalAnsweredToday
     val serviceEnabled: Flow<Boolean> = usagePreferences.serviceEnabled
+    val minutesPerCorrect: Flow<Int> = usagePreferences.minutesPerCorrect
+    val streakLength: Flow<Int> = usagePreferences.streakLength
+    val streakBonus: Flow<Int> = usagePreferences.streakBonus
 
     suspend fun getEarnedMinutes(): Int = usagePreferences.earnedMinutes.first()
 
     suspend fun recordCorrectAnswer(currentStreak: Int): Int {
-        var minutesEarned = 1
+        val perCorrect = usagePreferences.minutesPerCorrect.first()
+        val streakLen = usagePreferences.streakLength.first()
+        val bonus = usagePreferences.streakBonus.first()
+
+        var minutesEarned = perCorrect
         val newStreak = currentStreak + 1
 
-        // 10-streak bonus
-        if (newStreak % 10 == 0) {
-            minutesEarned += 10
+        if (newStreak % streakLen == 0) {
+            minutesEarned += bonus
         }
 
         usagePreferences.addEarnedMinutes(minutesEarned)
@@ -32,6 +38,10 @@ class UsageRepository @Inject constructor(
 
         return minutesEarned
     }
+
+    suspend fun setMinutesPerCorrect(minutes: Int) = usagePreferences.setMinutesPerCorrect(minutes)
+    suspend fun setStreakLength(length: Int) = usagePreferences.setStreakLength(length)
+    suspend fun setStreakBonus(bonus: Int) = usagePreferences.setStreakBonus(bonus)
 
     suspend fun deductEarnedMinutes(minutes: Int) {
         usagePreferences.deductEarnedMinutes(minutes)

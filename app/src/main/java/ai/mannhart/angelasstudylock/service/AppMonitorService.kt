@@ -48,6 +48,10 @@ class AppMonitorService : Service() {
     private var consumptionStartMs: Long = 0L
     private var minutesConsumedThisSession: Int = 0
 
+    // Freeze recorded usage when overlay shows so OS counter growth is ignored
+    private var frozenRecordedTodayMs: Long = -1L
+    private var frozenRecordedThisHourMs: Long = -1L
+
     // Notification dedup
     private var lastNotificationText: String = ""
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -65,7 +69,9 @@ class AppMonitorService : Service() {
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     screenOn = true
-                    if (trackedPackage != null) {
+                    // Only resume session tracking if overlay is NOT showing,
+                    // otherwise freezeSessionTimer would pick up the elapsed time
+                    if (trackedPackage != null && overlayManager?.isShowing() != true) {
                         trackedSinceMs = System.currentTimeMillis()
                     }
                 }
@@ -127,7 +133,7 @@ class AppMonitorService : Service() {
         // No foreground app detected
         if (foregroundPkg == null) {
             updateNotification("StudyLock Active",
-                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -136,7 +142,7 @@ class AppMonitorService : Service() {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active",
-                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -145,7 +151,7 @@ class AppMonitorService : Service() {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active",
-                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -173,12 +179,24 @@ class AppMonitorService : Service() {
         // Check schedule block
         val inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow()
 
-        // Get usage stats
-        val recordedToday = UsageStatsHelper.getUsageForPackageToday(applicationContext, foregroundPkg)
-        val recordedThisHour = UsageStatsHelper.getUsageForPackageThisHour(applicationContext, foregroundPkg)
+        // Get usage stats across ALL blocked apps — freeze while overlay is showing,
+        // since the blocked app is still technically in foreground and the OS keeps counting
+        val rawRecordedTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
+        val rawRecordedThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
 
-        val usedMinutesToday = (recordedToday.toMillis() + activeSessionMs) / 60_000
-        val usedMinutesThisHour = (recordedThisHour.toMillis() + activeSessionMs) / 60_000
+        val recordedTodayMs: Long
+        val recordedThisHourMs: Long
+        if (isOverlayShowing && frozenRecordedTodayMs >= 0) {
+            // Use the snapshot from when the overlay first appeared
+            recordedTodayMs = frozenRecordedTodayMs
+            recordedThisHourMs = frozenRecordedThisHourMs
+        } else {
+            recordedTodayMs = rawRecordedTodayMs
+            recordedThisHourMs = rawRecordedThisHourMs
+        }
+
+        val usedMinutesToday = (recordedTodayMs + activeSessionMs) / 60_000
+        val usedMinutesThisHour = (recordedThisHourMs + activeSessionMs) / 60_000
 
         // dailyLimit, hourlyLimit, earnedMinutes already fetched above
 
@@ -205,6 +223,10 @@ class AppMonitorService : Service() {
             inBlockWindow -> {
                 resetConsumption()
                 freezeSessionTimer(now)
+                if (frozenRecordedTodayMs < 0) {
+                    frozenRecordedTodayMs = rawRecordedTodayMs
+                    frozenRecordedThisHourMs = rawRecordedThisHourMs
+                }
                 val reason = "Blocked by schedule"
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
@@ -214,22 +236,24 @@ class AppMonitorService : Service() {
                 }
                 updateNotification(
                     "$appName blocked — schedule",
-                    "Daily: ${usedMinutesToday}m / ${dailyLimit}m | Hourly: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m"
+                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m"
                 )
             }
 
             // Within all limits — allow freely
             !anyLimitExceeded -> {
                 resetConsumption()
+                resetFrozenUsage()
                 mainHandler.post { overlayManager?.hideBlockScreen() }
                 updateNotification(
-                    "$appName — ${usedMinutesThisHour}m / ${hourlyLimit}m this hour",
-                    "Daily: ${usedMinutesToday}m / ${dailyLimit}m | Hourly: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m available"
+                    "$appName — all apps: ${usedMinutesThisHour}m / ${hourlyLimit}m this hour",
+                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m available"
                 )
             }
 
             // Limit exceeded but earned minutes available — allow, consume
             anyLimitExceeded && earnedMinutes > 0 -> {
+                resetFrozenUsage()
                 // Start consumption tracking if not already
                 if (consumptionStartMs == 0L) {
                     consumptionStartMs = now
@@ -254,7 +278,7 @@ class AppMonitorService : Service() {
                 val remaining = earnedMinutes // already read above, will update next cycle
                 updateNotification(
                     "$appName — using earned time",
-                    "Daily: ${usedMinutesToday}m / ${dailyLimit}m | Hourly: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${remaining}m remaining ($limitType exceeded)"
+                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${remaining}m remaining ($limitType exceeded)"
                 )
             }
 
@@ -262,6 +286,10 @@ class AppMonitorService : Service() {
             else -> {
                 resetConsumption()
                 freezeSessionTimer(now)
+                if (frozenRecordedTodayMs < 0) {
+                    frozenRecordedTodayMs = rawRecordedTodayMs
+                    frozenRecordedThisHourMs = rawRecordedThisHourMs
+                }
                 val reason = when {
                     hourlyExceeded && dailyExceeded -> "Hourly and daily limits reached"
                     hourlyExceeded -> "Hourly limit reached: ${usedMinutesThisHour}m / ${hourlyLimit}m"
@@ -275,7 +303,7 @@ class AppMonitorService : Service() {
                 }
                 updateNotification(
                     "$appName blocked — limit reached",
-                    "Daily: ${usedMinutesToday}m / ${dailyLimit}m | Hourly: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: 0m — study to earn more"
+                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: 0m — study to earn more"
                 )
             }
         }
@@ -293,6 +321,12 @@ class AppMonitorService : Service() {
         trackedSinceMs = 0L
         accumulatedBeforeScreenOff = 0L
         resetConsumption()
+        resetFrozenUsage()
+    }
+
+    private fun resetFrozenUsage() {
+        frozenRecordedTodayMs = -1L
+        frozenRecordedThisHourMs = -1L
     }
 
     private fun resetConsumption() {
