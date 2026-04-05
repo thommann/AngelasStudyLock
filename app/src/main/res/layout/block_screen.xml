@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF111A12"
+    android:background="#FF12111A"
     android:gravity="center_horizontal"
     android:orientation="vertical"
     android:padding="32dp">
@@ -27,7 +27,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:text="Blocked"
-        android:textColor="#FFE8F0E8"
+        android:textColor="#FFE8E8F0"
         android:textSize="28sp"
         android:textStyle="bold" />
 
@@ -59,7 +59,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="App"
-                android:textColor="#FFE8F0E8"
+                android:textColor="#FFE8E8F0"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -69,7 +69,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="0m used today"
-                android:textColor="#FF9EB89E"
+                android:textColor="#FF9E9EB8"
                 android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
@@ -101,7 +101,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="\u201C"
-            android:textColor="#FF607860"
+            android:textColor="#FF606078"
             android:textSize="24sp" />
 
         <TextView
@@ -112,7 +112,7 @@
             android:fontFamily="serif"
             android:lineSpacingMultiplier="1.5"
             android:text="Quote"
-            android:textColor="#FF9EB89E"
+            android:textColor="#FF9E9EB8"
             android:textSize="14sp"
             android:textStyle="italic" />
     </LinearLayout>
