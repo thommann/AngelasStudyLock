@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.albums
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ fun AlbumsScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         if (selectedBucket != null) {
+            BackHandler { viewModel.clearSelection() }
             // Detail view
             AlbumDetailView(
                 bucket = selectedBucket!!,

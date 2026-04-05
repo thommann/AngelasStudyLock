@@ -1,8 +1,10 @@
 package ai.mannhart.angelasstudylock.ui.settings
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -63,37 +66,50 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (uiState.showAppPicker) {
+        BackHandler { viewModel.dismissAppPicker() }
         AppPickerScreen(
             apps = uiState.installedApps,
             searchQuery = uiState.appSearchQuery,
             onSearchChange = { viewModel.updateAppSearch(it) },
             onToggle = { viewModel.toggleAppBlocked(it) },
-            onBack = { viewModel.dismissAppPicker() }
+            onBack = { viewModel.dismissAppPicker() },
+            modifier = modifier
         )
         return
     }
 
     if (uiState.showQuestionImport) {
+        BackHandler { viewModel.dismissQuestionImport() }
         QuestionImportScreen(
             onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
             onImportCsv = { viewModel.importQuestionsFromCsv(it) },
-            onBack = { viewModel.dismissQuestionImport() }
+            onBack = { viewModel.dismissQuestionImport() },
+            modifier = modifier
         )
         return
     }
 
     if (uiState.showScheduleEditor) {
+        BackHandler { viewModel.dismissScheduleEditor() }
         ScheduleEditorScreen(
             entries = state.scheduleEntries,
             onAdd = { viewModel.addScheduleEntry(it) },
             onDelete = { viewModel.deleteScheduleEntry(it) },
-            onBack = { viewModel.dismissScheduleEditor() }
+            onBack = { viewModel.dismissScheduleEditor() },
+            modifier = modifier
         )
         return
     }
 
+    val focusManager = LocalFocusManager.current
+
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                indication = null,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            ) { focusManager.clearFocus() },
         color = MaterialTheme.colorScheme.background
     ) {
         LazyColumn(
@@ -309,10 +325,11 @@ private fun AppPickerScreen(
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onToggle: (InstalledApp) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(20.dp)
     ) {
@@ -366,7 +383,8 @@ private fun AppPickerScreen(
 private fun QuestionImportScreen(
     onAddQuestion: (String, String, String) -> Unit,
     onImportCsv: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var questionText by remember { mutableStateOf("") }
@@ -392,7 +410,7 @@ private fun QuestionImportScreen(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(20.dp)
     ) {
@@ -489,13 +507,14 @@ private fun ScheduleEditorScreen(
     entries: List<BlockScheduleEntry>,
     onAdd: (BlockScheduleEntry) -> Unit,
     onDelete: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     var showAddDialog by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(20.dp)
     ) {

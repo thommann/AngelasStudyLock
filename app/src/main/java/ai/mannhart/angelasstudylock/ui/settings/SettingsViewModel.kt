@@ -83,6 +83,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun resetToHome() {
+        _uiState.update {
+            it.copy(showAppPicker = false, showQuestionImport = false, showScheduleEditor = false, appSearchQuery = "")
+        }
+    }
+
     fun showAppPicker() {
         viewModelScope.launch {
             val pm = context.packageManager

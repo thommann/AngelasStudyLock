@@ -91,6 +91,10 @@ fun StudyLockApp() {
 fun MainNavigation() {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.STUDY) }
 
+    val studyViewModel: StudyViewModel = hiltViewModel()
+    val albumViewModel: AlbumViewModel = hiltViewModel()
+    val settingsViewModel: SettingsViewModel = hiltViewModel()
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             AppDestination.entries.forEach { destination ->
@@ -103,34 +107,34 @@ fun MainNavigation() {
                     },
                     label = { Text(destination.label) },
                     selected = destination == currentDestination,
-                    onClick = { currentDestination = destination }
+                    onClick = {
+                        if (destination == currentDestination) {
+                            when (destination) {
+                                AppDestination.SETTINGS -> settingsViewModel.resetToHome()
+                                AppDestination.ALBUMS -> albumViewModel.clearSelection()
+                                else -> {}
+                            }
+                        }
+                        currentDestination = destination
+                    }
                 )
             }
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
             when (currentDestination) {
-                AppDestination.STUDY -> {
-                    val viewModel: StudyViewModel = hiltViewModel()
-                    StudyScreen(
-                        viewModel = viewModel,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-                AppDestination.ALBUMS -> {
-                    val viewModel: AlbumViewModel = hiltViewModel()
-                    AlbumsScreen(
-                        viewModel = viewModel,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-                AppDestination.SETTINGS -> {
-                    val viewModel: SettingsViewModel = hiltViewModel()
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                AppDestination.STUDY -> StudyScreen(
+                    viewModel = studyViewModel,
+                    modifier = Modifier.padding(innerPadding)
+                )
+                AppDestination.ALBUMS -> AlbumsScreen(
+                    viewModel = albumViewModel,
+                    modifier = Modifier.padding(innerPadding)
+                )
+                AppDestination.SETTINGS -> SettingsScreen(
+                    viewModel = settingsViewModel,
+                    modifier = Modifier.padding(innerPadding)
+                )
             }
         }
     }
