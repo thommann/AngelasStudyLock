@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.AngelasStudyLock" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.AngelasStudyLock.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#12111A</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">#9B6DBF</item>
+        <item name="postSplashScreenTheme">@style/Theme.AngelasStudyLock</item>
+    </style>
 </resources>
