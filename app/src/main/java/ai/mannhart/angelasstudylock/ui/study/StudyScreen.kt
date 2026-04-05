@@ -260,15 +260,6 @@ fun StudyScreen(
                         }
                     }
 
-                    if (question.topicTag.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = question.topicTag,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Question Card
