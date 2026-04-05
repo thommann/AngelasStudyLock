@@ -175,7 +175,7 @@ object AnkiImporter {
             val deckName = noteDeckMap[noteId] ?: fallbackDeck
 
             val newQuestions = if (modelInfo.isCloze) {
-                parseCloze(fields, tags, deckName)
+                parseCloze(fields, deckName)
             } else {
                 if (fields.size >= 2) {
                     val questionText = fields[0].trim()
@@ -184,8 +184,7 @@ object AnkiImporter {
                         listOf(
                             Question(
                                 questionText = questionText,
-                                answerText = answerText,
-                                topicTag = tags
+                                answerText = answerText
                             )
                         )
                     } else emptyList()
@@ -211,7 +210,7 @@ object AnkiImporter {
             .replace(Regex("""\[sound:[^\]]+\]"""), "")
     }
 
-    private fun parseCloze(fields: List<String>, tags: String, deckName: String): List<Question> {
+    private fun parseCloze(fields: List<String>, deckName: String): List<Question> {
         if (fields.isEmpty()) return emptyList()
         val text = fields[0]
         val extra = if (fields.size > 1) fields[1].trim() else ""
@@ -249,8 +248,7 @@ object AnkiImporter {
                 questions.add(
                     Question(
                         questionText = questionText.trim(),
-                        answerText = a.trim(),
-                        topicTag = tags
+                        answerText = a.trim()
                     )
                 )
             }

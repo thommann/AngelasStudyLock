@@ -9,7 +9,6 @@ data class Question(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val questionText: String,
     val answerText: String,
-    val topicTag: String = "",
     val albumId: Long? = null,
     @ColumnInfo(name = "albumBucket") val studyStatus: StudyStatus = StudyStatus.NEVER_ASKED,
     val correctCount: Int = 0,

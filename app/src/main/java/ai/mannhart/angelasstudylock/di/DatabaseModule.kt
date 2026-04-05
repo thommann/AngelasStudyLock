@@ -60,11 +60,17 @@ object DatabaseModule {
             }
         }
 
+        val migration3to4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE questions DROP COLUMN topicTag")
+            }
+        }
+
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "studylock.db"
-        ).addMigrations(migration1to2, migration2to3)
+        ).addMigrations(migration1to2, migration2to3, migration3to4)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
@@ -154,7 +160,18 @@ object DatabaseModule {
                             "The Lock tab — where you configure app blocking, limits, and schedules",
                             "App::Visual"
                         ),
+                        Triple(
+                            "What is the longest river in South America?",
+                            "The Amazon River (approximately 6,400 km)",
+                            "Science::Geography::South American Physical Features"
+                        ),
+                        Triple(
+                            "What was the significance of the Treaty of Westphalia?",
+                            "It established the principle of state sovereignty in international relations",
+                            "Humanities::History::European Diplomatic History and International Relations"
+                        ),
                     )
+
                     // Create albums for each unique path (including parents)
                     val albumIds = mutableMapOf<String, Long>()
                     val allAlbumNames = mutableSetOf<String>()
@@ -176,7 +193,6 @@ object DatabaseModule {
                         val values = ContentValues().apply {
                             put("questionText", q)
                             put("answerText", a)
-                            put("topicTag", t.split("::").last())
                             put("albumId", albumIds[t])
                             put("albumBucket", "NEVER_ASKED")
                             put("correctCount", 0)

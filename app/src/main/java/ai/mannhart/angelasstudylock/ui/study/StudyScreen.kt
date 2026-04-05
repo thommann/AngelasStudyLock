@@ -252,7 +252,6 @@ fun StudyScreen(
                     // Priority: status (always full) > album (shrink 2nd) > topic (shrink 1st)
                     val albumName = state.albums.find { it.id == question.albumId }
                         ?.name?.split("::")?.last()?.trim()
-                    val hasTopic = question.topicTag.isNotBlank()
                     val hasAlbum = albumName != null
 
                     Row(
@@ -264,27 +263,10 @@ fun StudyScreen(
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 shape = RoundedCornerShape(20.dp),
-                                modifier = Modifier.weight(2f, fill = false)
-                            ) {
-                                Text(
-                                    text = albumName!!,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        if (hasTopic) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(20.dp),
                                 modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Text(
-                                    text = question.topicTag,
+                                    text = albumName!!,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

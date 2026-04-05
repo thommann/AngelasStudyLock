@@ -234,9 +234,9 @@ class AlbumViewModel @Inject constructor(
     fun showResetQuestionsDialog() { _importState.update { it.copy(showResetDialog = true) } }
     fun dismissResetQuestionsDialog() { _importState.update { it.copy(showResetDialog = false) } }
 
-    fun addQuestion(questionText: String, answerText: String, topicTag: String) {
+    fun addQuestion(questionText: String, answerText: String) {
         viewModelScope.launch {
-            questionRepository.insertQuestion(Question(questionText = questionText, answerText = answerText, topicTag = topicTag))
+            questionRepository.insertQuestion(Question(questionText = questionText, answerText = answerText))
         }
     }
 

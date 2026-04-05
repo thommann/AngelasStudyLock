@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -28,9 +30,14 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release-keystore.jks")
-            storePassword = project.findProperty("RELEASE_STORE_PASSWORD") as? String ?: ""
+            val localPropsFile = rootProject.file("local.properties")
+            if (localPropsFile.exists()) {
+                val props = Properties()
+                localPropsFile.inputStream().use(props::load)
+                storePassword = props.getProperty("RELEASE_STORE_PASSWORD", "")
+                keyPassword = props.getProperty("RELEASE_KEY_PASSWORD", "")
+            }
             keyAlias = "release"
-            keyPassword = project.findProperty("RELEASE_KEY_PASSWORD") as? String ?: ""
         }
     }
 

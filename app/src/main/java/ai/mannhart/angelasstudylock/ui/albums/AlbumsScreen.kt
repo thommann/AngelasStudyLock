@@ -82,7 +82,7 @@ fun AlbumsScreen(
     if (importState.showImportScreen) {
         BackHandler { viewModel.dismissQuestionImport() }
         QuestionImportScreen(
-            onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
+            onAddQuestion = { q, a -> viewModel.addQuestion(q, a) },
             onImportApkg = { uri ->
                 viewModel.importApkg(uri)
                 viewModel.dismissQuestionImport()
@@ -691,15 +691,6 @@ private fun QuestionCard(
                 textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
             )
 
-            if (question.topicTag.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = question.topicTag,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
@@ -801,14 +792,13 @@ private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, su
 
 @Composable
 private fun QuestionImportScreen(
-    onAddQuestion: (String, String, String) -> Unit,
+    onAddQuestion: (String, String) -> Unit,
     onImportApkg: (Uri) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var questionText by remember { mutableStateOf("") }
     var answerText by remember { mutableStateOf("") }
-    var topicTag by remember { mutableStateOf("") }
     val apkgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { onImportApkg(it) }
     }
@@ -826,10 +816,9 @@ private fun QuestionImportScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(value = answerText, onValueChange = { answerText = it }, label = { Text("Answer") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(value = topicTag, onValueChange = { topicTag = it }, label = { Text("Topic (optional)") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
-                    onClick = { if (questionText.isNotBlank() && answerText.isNotBlank()) { onAddQuestion(questionText, answerText, topicTag); questionText = ""; answerText = ""; topicTag = "" } },
+                    onClick = { if (questionText.isNotBlank() && answerText.isNotBlank()) { onAddQuestion(questionText, answerText); questionText = ""; answerText = "" } },
                     modifier = Modifier.fillMaxWidth(), enabled = questionText.isNotBlank() && answerText.isNotBlank()
                 ) { Text("Add Question") }
             }
