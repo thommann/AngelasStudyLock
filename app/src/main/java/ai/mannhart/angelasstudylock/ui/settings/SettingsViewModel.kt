@@ -297,8 +297,9 @@ class SettingsViewModel @Inject constructor(
     fun factoryReset() {
         viewModelScope.launch {
             AppMonitorService.stop(context)
-            database.clearAllTables()
             usageRepository.clearAll()
+            database.close()
+            context.deleteDatabase("studylock.db")
             // Restart the app to reinitialize all ViewModels and re-seed data
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
