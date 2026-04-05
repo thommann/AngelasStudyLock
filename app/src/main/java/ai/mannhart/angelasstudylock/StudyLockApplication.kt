@@ -39,12 +39,16 @@ class StudyLockApplication : Application(), Configuration.Provider {
         val channel = NotificationChannel(
             MONITOR_CHANNEL_ID,
             "App Monitor",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Keeps StudyLock monitoring active"
+            description = "Shows app usage stats and blocking status"
             setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
         }
         val nm = getSystemService(NotificationManager::class.java)
+        // Delete and recreate to pick up importance changes
+        nm.deleteNotificationChannel(MONITOR_CHANNEL_ID)
         nm.createNotificationChannel(channel)
     }
 

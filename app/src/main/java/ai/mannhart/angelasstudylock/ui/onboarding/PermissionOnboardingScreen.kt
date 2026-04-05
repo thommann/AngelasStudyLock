@@ -1,7 +1,10 @@
 package ai.mannhart.angelasstudylock.ui.onboarding
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +48,9 @@ fun PermissionOnboardingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.refreshPermissions() }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -102,6 +109,15 @@ fun PermissionOnboardingScreen(
                 description = "Keep monitoring running reliably",
                 granted = state.hasBatteryOptimization,
                 onClick = { context.startActivity(PermissionHelper.batteryOptimizationIntent(context)) }
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PermissionRow(
+                icon = Icons.Default.Notifications,
+                title = "Notifications",
+                description = "Show usage stats and blocking status",
+                granted = state.hasNotifications,
+                onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
             )
 
             Spacer(modifier = Modifier.height(48.dp))

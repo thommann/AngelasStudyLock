@@ -40,6 +40,13 @@ class UsagePreferences @Inject constructor(
         }
     }
 
+    suspend fun deductEarnedMinutes(minutes: Int) {
+        dataStore.edit { prefs ->
+            val current = prefs[EARNED_MINUTES] ?: 0
+            prefs[EARNED_MINUTES] = (current - minutes).coerceAtLeast(0)
+        }
+    }
+
     suspend fun setStreak(streak: Int) {
         dataStore.edit { it[CURRENT_STREAK] = streak }
     }

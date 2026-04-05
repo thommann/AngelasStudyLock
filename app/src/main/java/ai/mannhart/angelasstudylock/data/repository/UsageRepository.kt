@@ -33,6 +33,10 @@ class UsageRepository @Inject constructor(
         return minutesEarned
     }
 
+    suspend fun deductEarnedMinutes(minutes: Int) {
+        usagePreferences.deductEarnedMinutes(minutes)
+    }
+
     suspend fun recordWrongAnswer() {
         usagePreferences.setStreak(0)
         usagePreferences.incrementTotalAnswered()
