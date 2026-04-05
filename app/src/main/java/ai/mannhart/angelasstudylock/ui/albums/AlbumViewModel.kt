@@ -243,8 +243,6 @@ class AlbumViewModel @Inject constructor(
 
     fun resetQuestions() {
         viewModelScope.launch {
-            questionRepository.deleteAllQuestions()
-            albumRepository.deleteAllAlbums()
             usageRepository.setMinutesPerCorrect(1)
             usageRepository.setStreakLength(10)
             usageRepository.setStreakBonus(10)
