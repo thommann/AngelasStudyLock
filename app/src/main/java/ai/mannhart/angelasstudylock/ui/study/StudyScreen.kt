@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -83,33 +85,11 @@ fun StudyScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    UsageStat("Today", state.usedTodayMinutes, state.dailyLimit)
-                    UsageStat("This hour", state.usedThisHourMinutes, state.hourlyLimit)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${state.earnedMinutesToday}m", fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.primary)
-                        Text("Earned", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    UsageStat(Icons.Default.Schedule, "Today", state.usedTodayMinutes, state.dailyLimit)
+                    UsageStat(Icons.Default.HourglassBottom, "This hour", state.usedThisHourMinutes, state.hourlyLimit)
+                    IconStat(Icons.Default.Star, "Earned", "${state.earnedMinutesToday}m", MaterialTheme.colorScheme.primary)
+                    IconStat(Icons.Default.LocalFireDepartment, "Streak", "${state.currentStreak}", MaterialTheme.colorScheme.primary)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Session Stats Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                StatChip(
-                    icon = Icons.Default.LocalFireDepartment,
-                    value = "${state.currentStreak}",
-                    label = "Streak"
-                )
-                StatChip(
-                    icon = Icons.Default.Check,
-                    value = "${state.sessionCorrect}/${state.sessionCorrect + state.sessionWrong}",
-                    label = "Session"
-                )
             }
 
             // Album filter
@@ -414,34 +394,7 @@ fun StudyScreen(
     }
 }
 
-@Composable
-private fun StatChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    value: String,
-    label: String
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Column {
-                Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun FlagDialog(
@@ -508,8 +461,10 @@ private fun FlagDialog(
 }
 
 @Composable
-private fun UsageStat(label: String, used: Long, limit: Int) {
+private fun UsageStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, used: Long, limit: Int) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp),
+            tint = if (used >= limit) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             text = "${used}m / ${limit}m",
             fontWeight = FontWeight.Bold,
@@ -517,6 +472,15 @@ private fun UsageStat(label: String, used: Long, limit: Int) {
             color = if (used >= limit) MaterialTheme.colorScheme.tertiary
                     else MaterialTheme.colorScheme.onSurface
         )
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun IconStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = color)
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = color)
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
