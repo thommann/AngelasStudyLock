@@ -17,6 +17,8 @@ import ai.mannhart.angelasstudylock.data.datastore.dataStore
 import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.util.UsageStatsHelper
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +42,7 @@ class AppMonitorService : Service() {
     private var trackedPackage: String? = null
     private var trackedSinceMs: Long = 0L
     private var screenOn: Boolean = true
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     // Pause session tracking when screen turns off
     private var accumulatedBeforeScreenOff: Long = 0L
@@ -115,14 +118,14 @@ class AppMonitorService : Service() {
         // Don't block ourselves
         if (foregroundPkg == packageName) {
             resetTracking()
-            overlayManager?.hideBlockScreen()
+            mainHandler.post { overlayManager?.hideBlockScreen() }
             return
         }
 
         val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
         if (foregroundPkg !in blockedPackages) {
             resetTracking()
-            overlayManager?.hideBlockScreen()
+            mainHandler.post { overlayManager?.hideBlockScreen() }
             return
         }
 
@@ -164,14 +167,16 @@ class AppMonitorService : Service() {
         val shouldBlock = inBlockWindow || dailyExceeded || hourlyExceeded
 
         if (shouldBlock) {
-            overlayManager?.showBlockScreen(
-                packageName = foregroundPkg,
-                usedMinutes = usedMinutesToday,
-                dailyLimitMinutes = dailyLimit,
-                earnedMinutes = earnedMinutes
-            )
+            mainHandler.post {
+                overlayManager?.showBlockScreen(
+                    packageName = foregroundPkg,
+                    usedMinutes = usedMinutesToday,
+                    dailyLimitMinutes = dailyLimit,
+                    earnedMinutes = earnedMinutes
+                )
+            }
         } else {
-            overlayManager?.hideBlockScreen()
+            mainHandler.post { overlayManager?.hideBlockScreen() }
         }
     }
 
