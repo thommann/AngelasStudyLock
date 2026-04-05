@@ -37,6 +37,7 @@ class AppMonitorService : Service() {
 
     private lateinit var blockConfigRepository: BlockConfigRepository
     private lateinit var usagePreferences: UsagePreferences
+    private lateinit var quoteDao: ai.mannhart.angelasstudylock.data.db.QuoteDao
 
     // Track current foreground session (UsageStatsManager only updates on app background)
     private var trackedPackage: String? = null
@@ -87,6 +88,7 @@ class AppMonitorService : Service() {
             .build()
         blockConfigRepository = BlockConfigRepository(db.blockConfigDao())
         usagePreferences = UsagePreferences(applicationContext.dataStore)
+        quoteDao = db.quoteDao()
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -212,6 +214,8 @@ class AppMonitorService : Service() {
 
         // --- Blocking decision ---
 
+        val quote = quoteDao.getRandom()?.text ?: "Study hard, play later."
+
         val appName = try {
             packageManager.getApplicationLabel(
                 packageManager.getApplicationInfo(foregroundPkg, 0)
@@ -231,7 +235,7 @@ class AppMonitorService : Service() {
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,
-                        dailyLimit, hourlyLimit, earnedMinutes, reason
+                        dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
                 updateNotification(
@@ -298,7 +302,7 @@ class AppMonitorService : Service() {
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,
-                        dailyLimit, hourlyLimit, earnedMinutes, reason
+                        dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
                 updateNotification(

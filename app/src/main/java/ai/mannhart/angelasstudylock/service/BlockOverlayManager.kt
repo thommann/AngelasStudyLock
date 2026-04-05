@@ -20,18 +20,7 @@ class BlockOverlayManager(private val context: Context) {
     private var overlayView: View? = null
     private var currentBlockedPackage: String? = null
 
-    private val quotes = listOf(
-        "The secret of getting ahead is getting started. — Mark Twain",
-        "It does not matter how slowly you go as long as you do not stop. — Confucius",
-        "Success is the sum of small efforts repeated day in and day out. — Robert Collier",
-        "The only way to do great work is to love what you do. — Steve Jobs",
-        "Education is the most powerful weapon which you can use to change the world. — Nelson Mandela",
-        "The future belongs to those who believe in the beauty of their dreams. — Eleanor Roosevelt",
-        "Don't watch the clock; do what it does. Keep going. — Sam Levenson",
-        "Study hard what interests you the most in the most undisciplined, irreverent and original manner possible. — Richard Feynman"
-    )
-
-    fun showBlockScreen(packageName: String, usedMinutes: Long, usedMinutesThisHour: Long, dailyLimitMinutes: Int, hourlyLimitMinutes: Int, earnedMinutes: Int, blockReason: String) {
+    fun showBlockScreen(packageName: String, usedMinutes: Long, usedMinutesThisHour: Long, dailyLimitMinutes: Int, hourlyLimitMinutes: Int, earnedMinutes: Int, blockReason: String, quote: String) {
         // If overlay is already showing for this package, just update the text
         if (overlayView != null && currentBlockedPackage == packageName) {
             updateOverlayText(usedMinutes, usedMinutesThisHour, dailyLimitMinutes, hourlyLimitMinutes, earnedMinutes, blockReason)
@@ -71,7 +60,7 @@ class BlockOverlayManager(private val context: Context) {
         overlayView?.apply {
             findViewById<TextView>(R.id.tv_app_name)?.text = appName
             findViewById<ImageView>(R.id.iv_app_icon)?.setImageDrawable(appIcon)
-            findViewById<TextView>(R.id.tv_quote)?.text = quotes.random()
+            findViewById<TextView>(R.id.tv_quote)?.text = quote
 
             updateOverlayText(usedMinutes, usedMinutesThisHour, dailyLimitMinutes, hourlyLimitMinutes, earnedMinutes, blockReason)
 

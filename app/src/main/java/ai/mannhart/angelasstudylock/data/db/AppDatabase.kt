@@ -8,6 +8,7 @@ import ai.mannhart.angelasstudylock.data.model.BlockedApp
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.model.Quote
 
 @Database(
     entities = [
@@ -15,13 +16,15 @@ import ai.mannhart.angelasstudylock.data.model.Question
         BlockedApp::class,
         DailyLimit::class,
         HourlyLimit::class,
-        BlockScheduleEntry::class
+        BlockScheduleEntry::class,
+        Quote::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun questionDao(): QuestionDao
     abstract fun blockConfigDao(): BlockConfigDao
+    abstract fun quoteDao(): QuoteDao
 }

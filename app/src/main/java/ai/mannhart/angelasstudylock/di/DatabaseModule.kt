@@ -9,9 +9,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import ai.mannhart.angelasstudylock.data.datastore.dataStore
+import androidx.room.migration.Migration
 import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.db.BlockConfigDao
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
+import ai.mannhart.angelasstudylock.data.db.QuoteDao
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
@@ -32,11 +34,18 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
+        val migration1to2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS quotes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, text TEXT NOT NULL)")
+            }
+        }
+
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "studylock.db"
-        ).addCallback(object : RoomDatabase.Callback() {
+        ).addMigrations(migration1to2)
+        .addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 // Ensure default daily and hourly limits exist for all 7 days
@@ -49,6 +58,28 @@ object DatabaseModule {
                         "INSERT OR IGNORE INTO hourly_limits (dayOfWeek, maxMinutesPerHour) VALUES (?, ?)",
                         arrayOf(day, BlockConfigRepository.DEFAULT_HOURLY_LIMIT)
                     )
+                }
+
+                // Seed default quotes if none exist
+                val quoteCursor = db.query("SELECT COUNT(*) FROM quotes")
+                quoteCursor.moveToFirst()
+                val quoteCount = quoteCursor.getInt(0)
+                quoteCursor.close()
+                if (quoteCount == 0) {
+                    val defaultQuotes = listOf(
+                        "The secret of getting ahead is getting started. — Mark Twain",
+                        "It does not matter how slowly you go as long as you do not stop. — Confucius",
+                        "Success is the sum of small efforts repeated day in and day out. — Robert Collier",
+                        "The only way to do great work is to love what you do. — Steve Jobs",
+                        "Education is the most powerful weapon which you can use to change the world. — Nelson Mandela",
+                        "The future belongs to those who believe in the beauty of their dreams. — Eleanor Roosevelt",
+                        "Don't watch the clock; do what it does. Keep going. — Sam Levenson",
+                        "Study hard what interests you the most in the most undisciplined, irreverent and original manner possible. — Richard Feynman"
+                    )
+                    for (quote in defaultQuotes) {
+                        val values = ContentValues().apply { put("text", quote) }
+                        db.insert("quotes", SQLiteDatabase.CONFLICT_IGNORE, values)
+                    }
                 }
 
                 // Seed sample questions if none exist
@@ -92,6 +123,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBlockConfigDao(database: AppDatabase): BlockConfigDao = database.blockConfigDao()
+
+    @Provides
+    fun provideQuoteDao(database: AppDatabase): QuoteDao = database.quoteDao()
 
     @Provides
     @Singleton

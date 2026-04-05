@@ -102,6 +102,18 @@ fun SettingsScreen(
         return
     }
 
+    if (uiState.showQuoteEditor) {
+        BackHandler { viewModel.dismissQuoteEditor() }
+        QuoteEditorScreen(
+            quotes = state.quotes,
+            onAdd = { viewModel.addQuote(it) },
+            onDelete = { viewModel.deleteQuote(it) },
+            onBack = { viewModel.dismissQuoteEditor() },
+            modifier = modifier
+        )
+        return
+    }
+
     val focusManager = LocalFocusManager.current
 
     Surface(
@@ -283,6 +295,24 @@ fun SettingsScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            // Quotes
+            item {
+                SettingsCard(title = "Inspirational Quotes") {
+                    Text(
+                        "${state.quotes.size} quotes",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.showQuoteEditor() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Manage Quotes")
+                    }
                 }
             }
 
@@ -738,6 +768,90 @@ private fun AddScheduleDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun QuoteEditorScreen(
+    quotes: List<ai.mannhart.angelasstudylock.data.model.Quote>,
+    onAdd: (String) -> Unit,
+    onDelete: (Long) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var newQuote by remember { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back")
+            }
+            Text("Inspirational Quotes", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Add new quote
+        OutlinedTextField(
+            value = newQuote,
+            onValueChange = { newQuote = it },
+            label = { Text("New quote") },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (newQuote.isNotBlank()) {
+                    onAdd(newQuote.trim())
+                    newQuote = ""
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = newQuote.isNotBlank()
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Add Quote")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text("${quotes.size} quotes", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(quotes, key = { it.id }) { quote ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = quote.text,
+                            modifier = Modifier.weight(1f),
+                            fontSize = 13.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        )
+                        IconButton(onClick = { onDelete(quote.id) }) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

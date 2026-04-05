@@ -6,11 +6,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ai.mannhart.angelasstudylock.data.db.QuoteDao
 import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
 import ai.mannhart.angelasstudylock.data.model.BlockedApp
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.model.Quote
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
@@ -41,9 +43,11 @@ data class SettingsState(
     val minutesPerCorrect: Int = 1,
     val streakLength: Int = 10,
     val streakBonus: Int = 10,
+    val quotes: List<Quote> = emptyList(),
     val showAppPicker: Boolean = false,
     val showQuestionImport: Boolean = false,
     val showScheduleEditor: Boolean = false,
+    val showQuoteEditor: Boolean = false,
     val installedApps: List<InstalledApp> = emptyList(),
     val appSearchQuery: String = ""
 )
@@ -53,7 +57,8 @@ class SettingsViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val blockConfigRepository: BlockConfigRepository,
     private val usageRepository: UsageRepository,
-    private val questionRepository: QuestionRepository
+    private val questionRepository: QuestionRepository,
+    private val quoteDao: QuoteDao
 ) : ViewModel() {
 
     private val blockingState = combine(
@@ -80,11 +85,12 @@ class SettingsViewModel @Inject constructor(
         Triple(perCorrect, streakLen, bonus)
     }
 
-    val state: StateFlow<SettingsState> = combine(blockingState, rewardState) { blocking, (perCorrect, streakLen, bonus) ->
+    val state: StateFlow<SettingsState> = combine(blockingState, rewardState, quoteDao.getAll()) { blocking, (perCorrect, streakLen, bonus), quotes ->
         blocking.copy(
             minutesPerCorrect = perCorrect,
             streakLength = streakLen,
-            streakBonus = bonus
+            streakBonus = bonus,
+            quotes = quotes
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsState())
 
@@ -104,7 +110,7 @@ class SettingsViewModel @Inject constructor(
 
     fun resetToHome() {
         _uiState.update {
-            it.copy(showAppPicker = false, showQuestionImport = false, showScheduleEditor = false, appSearchQuery = "")
+            it.copy(showAppPicker = false, showQuestionImport = false, showScheduleEditor = false, showQuoteEditor = false, appSearchQuery = "")
         }
     }
 
@@ -188,6 +194,22 @@ class SettingsViewModel @Inject constructor(
 
     fun setStreakBonus(bonus: Int) {
         viewModelScope.launch { usageRepository.setStreakBonus(bonus) }
+    }
+
+    fun showQuoteEditor() {
+        _uiState.update { it.copy(showQuoteEditor = true) }
+    }
+
+    fun dismissQuoteEditor() {
+        _uiState.update { it.copy(showQuoteEditor = false) }
+    }
+
+    fun addQuote(text: String) {
+        viewModelScope.launch { quoteDao.insert(Quote(text = text)) }
+    }
+
+    fun deleteQuote(id: Long) {
+        viewModelScope.launch { quoteDao.deleteById(id) }
     }
 
     fun showQuestionImport() {
