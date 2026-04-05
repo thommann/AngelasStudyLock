@@ -118,6 +118,10 @@ class QuestionRepository @Inject constructor(
         questionDao.getRandomByStatusAndAlbum(status, albumId)
     }
 
+    suspend fun getNextQuestionForAlbums(albumIds: List<Long>): Question? = weightedRandomQuestion { status ->
+        questionDao.getRandomByStatusAndAlbumIds(status, albumIds)
+    }
+
     suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
         val prefix = "$albumName::%"
         return weightedRandomQuestion { status ->

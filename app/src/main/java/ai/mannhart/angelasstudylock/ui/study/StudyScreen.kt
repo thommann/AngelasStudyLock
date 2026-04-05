@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -45,11 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.mannhart.angelasstudylock.data.model.Album
 
 @Composable
 fun StudyScreen(
@@ -111,12 +115,17 @@ fun StudyScreen(
             // Album filter
             if (state.albums.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                var albumDropdownExpanded by remember { mutableStateOf(false) }
-                val selectedLabel = state.selectedAlbum?.name?.split("::")?.last()?.trim() ?: "All Albums"
+                val selectedCount = state.selectedAlbumIds.size
+                val filterLabel = when {
+                    selectedCount == 0 -> "All Albums"
+                    selectedCount == 1 -> state.albums.find { it.id in state.selectedAlbumIds }
+                        ?.name?.split("::")?.last()?.trim() ?: "1 album"
+                    else -> "$selectedCount albums"
+                }
 
                 Box {
                     Surface(
-                        onClick = { albumDropdownExpanded = true },
+                        onClick = { viewModel.toggleAlbumFilter() },
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -126,47 +135,82 @@ fun StudyScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedLabel,
+                                text = filterLabel,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "\u25BE",
+                                text = if (state.showAlbumFilter) "\u25B4" else "\u25BE",
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     DropdownMenu(
-                        expanded = albumDropdownExpanded,
-                        onDismissRequest = { albumDropdownExpanded = false }
+                        expanded = state.showAlbumFilter,
+                        onDismissRequest = { viewModel.dismissAlbumFilter() }
                     ) {
+                        // "All" option
                         DropdownMenuItem(
-                            text = { Text("All Albums", fontWeight = if (state.selectedAlbum == null) FontWeight.Bold else FontWeight.Normal) },
-                            onClick = {
-                                viewModel.selectAlbum(null)
-                                albumDropdownExpanded = false
-                            }
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val allState = if (selectedCount == 0) ToggleableState.On
+                                        else if (selectedCount == state.albums.size) ToggleableState.Off
+                                        else ToggleableState.Indeterminate
+                                    TriStateCheckbox(
+                                        state = if (selectedCount == 0) ToggleableState.On else ToggleableState.Off,
+                                        onClick = { viewModel.selectAllAlbums() }
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("All Albums", fontWeight = if (selectedCount == 0) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            },
+                            onClick = { viewModel.selectAllAlbums() }
                         )
+
+                        // Tree with checkboxes
                         val sorted = state.albums.sortedBy { it.name.lowercase() }
                         for (album in sorted) {
                             val parts = album.name.split("::")
                             val leaf = parts.last().trim()
                             val depth = parts.size - 1
-                            val indent = "\u00A0\u00A0\u00A0\u00A0".repeat(depth)
-                            val isSelected = state.selectedAlbum?.id == album.id
+                            // Check if this is a parent with children
+                            val children = sorted.filter { it.name.startsWith("${album.name}::") }
+                            val hasChildren = children.isNotEmpty()
+                            val childIds = children.map { it.id }.toSet() + album.id
+
+                            val toggleState = when {
+                                childIds.all { it in state.selectedAlbumIds } -> ToggleableState.On
+                                childIds.any { it in state.selectedAlbumIds } -> ToggleableState.Indeterminate
+                                else -> ToggleableState.Off
+                            }
+
                             DropdownMenuItem(
                                 text = {
-                                    Text(
-                                        text = "$indent$leaf",
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(start = (depth * 24).dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (hasChildren) {
+                                            TriStateCheckbox(
+                                                state = toggleState,
+                                                onClick = { viewModel.toggleAlbum(album) }
+                                            )
+                                        } else {
+                                            Checkbox(
+                                                checked = album.id in state.selectedAlbumIds,
+                                                onCheckedChange = { viewModel.toggleAlbum(album) }
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = leaf,
+                                            fontWeight = if (album.id in state.selectedAlbumIds) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
                                 },
-                                onClick = {
-                                    viewModel.selectAlbum(album)
-                                    albumDropdownExpanded = false
-                                }
+                                onClick = { viewModel.toggleAlbum(album) }
                             )
                         }
                     }

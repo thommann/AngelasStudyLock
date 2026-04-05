@@ -36,7 +36,8 @@ data class StudyState(
     val dailyLimit: Int = 30,
     val hourlyLimit: Int = 15,
     val albums: List<Album> = emptyList(),
-    val selectedAlbum: Album? = null
+    val selectedAlbumIds: Set<Long> = emptySet(),
+    val showAlbumFilter: Boolean = false
 )
 
 @HiltViewModel
@@ -65,8 +66,40 @@ class StudyViewModel @Inject constructor(
         }
     }
 
-    fun selectAlbum(album: Album?) {
-        _state.update { it.copy(selectedAlbum = album) }
+    fun toggleAlbumFilter() {
+        _state.update { it.copy(showAlbumFilter = !it.showAlbumFilter) }
+    }
+
+    fun dismissAlbumFilter() {
+        _state.update { it.copy(showAlbumFilter = false) }
+    }
+
+    /**
+     * Toggle an album and all its sub-albums (children whose name starts with "albumName::").
+     */
+    fun toggleAlbum(album: Album) {
+        _state.update { state ->
+            val allAlbums = state.albums
+            // Find this album and all its children
+            val idsToToggle = mutableSetOf(album.id)
+            for (a in allAlbums) {
+                if (a.name.startsWith("${album.name}::")) {
+                    idsToToggle.add(a.id)
+                }
+            }
+            val allSelected = idsToToggle.all { it in state.selectedAlbumIds }
+            val newSelection = if (allSelected) {
+                state.selectedAlbumIds - idsToToggle
+            } else {
+                state.selectedAlbumIds + idsToToggle
+            }
+            state.copy(selectedAlbumIds = newSelection)
+        }
+        viewModelScope.launch { loadNextQuestion() }
+    }
+
+    fun selectAllAlbums() {
+        _state.update { it.copy(selectedAlbumIds = emptySet()) }
         viewModelScope.launch { loadNextQuestion() }
     }
 
@@ -109,9 +142,9 @@ class StudyViewModel @Inject constructor(
 
     private suspend fun loadNextQuestion() {
         _state.update { it.copy(isLoading = true) }
-        val album = _state.value.selectedAlbum
-        val question = if (album != null) {
-            questionRepository.getNextQuestionForAlbumTree(album.id, album.name)
+        val selectedIds = _state.value.selectedAlbumIds
+        val question = if (selectedIds.isNotEmpty()) {
+            questionRepository.getNextQuestionForAlbums(selectedIds.toList())
         } else {
             questionRepository.getNextQuestion()
         }

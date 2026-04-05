@@ -84,6 +84,9 @@ interface QuestionDao {
         ORDER BY RANDOM() LIMIT 1
     """)
     suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String): Question?
+
+    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IN (:albumIds) ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>): Question?
 }
 
 data class StatusCount(

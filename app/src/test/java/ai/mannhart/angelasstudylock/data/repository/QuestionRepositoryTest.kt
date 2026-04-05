@@ -243,4 +243,8 @@ class FakeQuestionDao : QuestionDao {
     override suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId == albumId && !it.isFlagged }.randomOrNull()
     }
+
+    override suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>): Question? {
+        return allQuestions.filter { it.studyStatus == status && it.albumId in albumIds && !it.isFlagged }.randomOrNull()
+    }
 }
