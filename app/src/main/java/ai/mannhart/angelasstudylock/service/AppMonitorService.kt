@@ -167,12 +167,22 @@ class AppMonitorService : Service() {
         val shouldBlock = inBlockWindow || dailyExceeded || hourlyExceeded
 
         if (shouldBlock) {
+            val reason = when {
+                inBlockWindow -> "Blocked by schedule"
+                hourlyExceeded && dailyExceeded -> "Hourly limit (${usedMinutesThisHour}m/${hourlyLimit}m) and daily limit (${usedMinutesToday}m/${dailyAllowed}m) reached"
+                hourlyExceeded -> "Hourly limit reached: ${usedMinutesThisHour}m used (${hourlyLimit}m allowed)"
+                dailyExceeded -> "Daily limit reached: ${usedMinutesToday}m used (${dailyAllowed}m allowed)"
+                else -> "Blocked"
+            }
             mainHandler.post {
                 overlayManager?.showBlockScreen(
                     packageName = foregroundPkg,
                     usedMinutes = usedMinutesToday,
+                    usedMinutesThisHour = usedMinutesThisHour,
                     dailyLimitMinutes = dailyLimit,
-                    earnedMinutes = earnedMinutes
+                    hourlyLimitMinutes = hourlyLimit,
+                    earnedMinutes = earnedMinutes,
+                    blockReason = reason
                 )
             }
         } else {

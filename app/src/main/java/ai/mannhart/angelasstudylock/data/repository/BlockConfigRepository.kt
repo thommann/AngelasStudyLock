@@ -36,7 +36,7 @@ class BlockConfigRepository @Inject constructor(
 
     suspend fun getDailyLimitForToday(): Int {
         val dayOfWeek = LocalDateTime.now().dayOfWeek.toIsoDayNumber()
-        return blockConfigDao.getDailyLimit(dayOfWeek)?.maxMinutes ?: Int.MAX_VALUE
+        return blockConfigDao.getDailyLimit(dayOfWeek)?.maxMinutes ?: DEFAULT_DAILY_LIMIT // should always exist from DB seed
     }
 
     suspend fun setDailyLimit(dayOfWeek: Int, maxMinutes: Int) {
@@ -52,7 +52,7 @@ class BlockConfigRepository @Inject constructor(
 
     suspend fun getHourlyLimitForNow(): Int {
         val dayOfWeek = LocalDateTime.now().dayOfWeek.toIsoDayNumber()
-        return blockConfigDao.getHourlyLimit(dayOfWeek)?.maxMinutesPerHour ?: Int.MAX_VALUE
+        return blockConfigDao.getHourlyLimit(dayOfWeek)?.maxMinutesPerHour ?: DEFAULT_HOURLY_LIMIT // should always exist from DB seed
     }
 
     suspend fun setHourlyLimit(dayOfWeek: Int, maxMinutesPerHour: Int) {
@@ -98,4 +98,9 @@ class BlockConfigRepository @Inject constructor(
     }
 
     private fun DayOfWeek.toIsoDayNumber(): Int = this.value // 1=Monday .. 7=Sunday
+
+    companion object {
+        const val DEFAULT_DAILY_LIMIT = 30
+        const val DEFAULT_HOURLY_LIMIT = 15
+    }
 }

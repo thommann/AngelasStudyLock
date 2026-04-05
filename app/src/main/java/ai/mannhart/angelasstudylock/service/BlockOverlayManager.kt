@@ -30,10 +30,10 @@ class BlockOverlayManager(private val context: Context) {
         "Study hard what interests you the most in the most undisciplined, irreverent and original manner possible. — Richard Feynman"
     )
 
-    fun showBlockScreen(packageName: String, usedMinutes: Long, dailyLimitMinutes: Int, earnedMinutes: Int) {
+    fun showBlockScreen(packageName: String, usedMinutes: Long, usedMinutesThisHour: Long, dailyLimitMinutes: Int, hourlyLimitMinutes: Int, earnedMinutes: Int, blockReason: String) {
         // If overlay is already showing for this package, just update the text
         if (overlayView != null && currentBlockedPackage == packageName) {
-            updateOverlayText(usedMinutes, dailyLimitMinutes, earnedMinutes)
+            updateOverlayText(usedMinutes, usedMinutesThisHour, dailyLimitMinutes, hourlyLimitMinutes, earnedMinutes, blockReason)
             return
         }
 
@@ -76,7 +76,7 @@ class BlockOverlayManager(private val context: Context) {
             findViewById<ImageView>(R.id.iv_app_icon)?.setImageDrawable(appIcon)
             findViewById<TextView>(R.id.tv_quote)?.text = quotes.random()
 
-            updateOverlayText(usedMinutes, dailyLimitMinutes, earnedMinutes)
+            updateOverlayText(usedMinutes, usedMinutesThisHour, dailyLimitMinutes, hourlyLimitMinutes, earnedMinutes, blockReason)
 
             findViewById<Button>(R.id.btn_close)?.setOnClickListener {
                 // Dismiss overlay first, then send user home
@@ -92,15 +92,20 @@ class BlockOverlayManager(private val context: Context) {
         windowManager.addView(overlayView, params)
     }
 
-    private fun updateOverlayText(usedMinutes: Long, dailyLimitMinutes: Int, earnedMinutes: Int) {
+    private fun updateOverlayText(usedMinutes: Long, usedMinutesThisHour: Long, dailyLimitMinutes: Int, hourlyLimitMinutes: Int, earnedMinutes: Int, blockReason: String) {
         overlayView?.apply {
-            findViewById<TextView>(R.id.tv_usage_info)?.text =
-                "${usedMinutes}m used today (limit: ${dailyLimitMinutes}m)"
-            findViewById<TextView>(R.id.tv_earned_info)?.text = if (earnedMinutes > 0) {
-                "$earnedMinutes min earned"
-            } else {
-                "Answer questions to earn screen time"
+            val stats = buildString {
+                append(blockReason)
+                append("\n")
+                append("\nDaily limit: ${usedMinutes}m used / ${dailyLimitMinutes}m allowed")
+                append("\nHourly limit: ${usedMinutesThisHour}m used / ${hourlyLimitMinutes}m allowed")
+                if (earnedMinutes > 0) {
+                    append("\nEarned bonus: +${earnedMinutes}m")
+                }
             }
+            findViewById<TextView>(R.id.tv_usage_info)?.text = stats
+            findViewById<TextView>(R.id.tv_earned_info)?.text =
+                "Answer questions to earn screen time"
         }
     }
 
