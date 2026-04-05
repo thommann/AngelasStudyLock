@@ -101,33 +101,41 @@ object DatabaseModule {
                 val count = cursor.getInt(0)
                 cursor.close()
                 if (count == 0) {
+                    // Seed questions with hierarchical albums (album::sub-album)
                     val questions = listOf(
-                        Triple("What is the capital of France?", "Paris", "Geography"),
-                        Triple("What is 7 × 8?", "56", "Math"),
-                        Triple("Who wrote 'Romeo and Juliet'?", "William Shakespeare", "Literature"),
-                        Triple("What is the chemical symbol for water?", "H₂O", "Chemistry"),
-                        Triple("In which year did World War II end?", "1945", "History"),
-                        Triple("What is the largest planet in our solar system?", "Jupiter", "Science"),
-                        Triple("What is the square root of 144?", "12", "Math"),
-                        Triple("What is the powerhouse of the cell?", "Mitochondria", "Biology"),
-                        Triple("Who painted the Mona Lisa?", "Leonardo da Vinci", "Art"),
-                        Triple("What is the speed of light in km/s (approx)?", "300,000 km/s", "Physics"),
+                        Triple("What is the capital of France?", "Paris", "Science::Geography"),
+                        Triple("What is the largest planet in our solar system?", "Jupiter", "Science::Geography"),
+                        Triple("What is 7 × 8?", "56", "Science::Math"),
+                        Triple("What is the square root of 144?", "12", "Science::Math"),
+                        Triple("What is the chemical symbol for water?", "H₂O", "Science::Chemistry"),
+                        Triple("What is the powerhouse of the cell?", "Mitochondria", "Science::Biology"),
+                        Triple("What is the speed of light in km/s (approx)?", "300,000 km/s", "Science::Physics"),
+                        Triple("Who wrote 'Romeo and Juliet'?", "William Shakespeare", "Humanities::Literature"),
+                        Triple("In which year did World War II end?", "1945", "Humanities::History"),
+                        Triple("Who painted the Mona Lisa?", "Leonardo da Vinci", "Humanities::Art"),
                     )
-                    // Create albums for each unique topic
+                    // Create albums for each unique path (including parents)
                     val albumIds = mutableMapOf<String, Long>()
+                    val allAlbumNames = mutableSetOf<String>()
                     for (topic in questions.map { it.third }.distinct()) {
+                        val parts = topic.split("::")
+                        for (i in parts.indices) {
+                            allAlbumNames.add(parts.take(i + 1).joinToString("::"))
+                        }
+                    }
+                    for (name in allAlbumNames.sorted()) {
                         val albumValues = ContentValues().apply {
-                            put("name", topic)
+                            put("name", name)
                             put("createdAt", System.currentTimeMillis())
                         }
-                        albumIds[topic] = db.insert("albums", SQLiteDatabase.CONFLICT_IGNORE, albumValues)
+                        albumIds[name] = db.insert("albums", SQLiteDatabase.CONFLICT_IGNORE, albumValues)
                     }
                     val now = System.currentTimeMillis()
                     for ((q: String, a: String, t: String) in questions) {
                         val values = ContentValues().apply {
                             put("questionText", q)
                             put("answerText", a)
-                            put("topicTag", t)
+                            put("topicTag", t.split("::").last())
                             put("albumId", albumIds[t])
                             put("albumBucket", "NEVER_ASKED")
                             put("correctCount", 0)
