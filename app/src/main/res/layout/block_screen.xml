@@ -74,9 +74,9 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Earned Info Bar -->
-    <TextView
-        android:id="@+id/tv_earned_info"
+    <!-- Study Button -->
+    <Button
+        android:id="@+id/btn_study"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"

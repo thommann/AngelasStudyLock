@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
+import ai.mannhart.angelasstudylock.MainActivity
 import ai.mannhart.angelasstudylock.R
 
 class BlockOverlayManager(private val context: Context) {
@@ -44,11 +45,7 @@ class BlockOverlayManager(private val context: Context) {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // Do NOT set FLAG_NOT_FOCUSABLE — we want the overlay to consume all touches
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             PixelFormat.TRANSLUCENT
@@ -78,6 +75,14 @@ class BlockOverlayManager(private val context: Context) {
 
             updateOverlayText(usedMinutes, usedMinutesThisHour, dailyLimitMinutes, hourlyLimitMinutes, earnedMinutes, blockReason)
 
+            findViewById<Button>(R.id.btn_study)?.setOnClickListener {
+                hideBlockScreen()
+                val studyIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                context.startActivity(studyIntent)
+            }
+
             findViewById<Button>(R.id.btn_close)?.setOnClickListener {
                 // Dismiss overlay first, then send user home
                 hideBlockScreen()
@@ -104,7 +109,9 @@ class BlockOverlayManager(private val context: Context) {
                 }
             }
             findViewById<TextView>(R.id.tv_usage_info)?.text = stats
-            findViewById<TextView>(R.id.tv_earned_info)?.text =
+            findViewById<Button>(R.id.btn_study)?.text = if (earnedMinutes > 0)
+                "Study to earn more time (+${earnedMinutes}m earned)"
+            else
                 "Answer questions to earn screen time"
         }
     }
