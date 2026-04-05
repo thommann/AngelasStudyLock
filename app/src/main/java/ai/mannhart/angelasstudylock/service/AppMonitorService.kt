@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import ai.mannhart.angelasstudylock.MainActivity
 import ai.mannhart.angelasstudylock.StudyLockApplication
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
@@ -29,10 +30,13 @@ class AppMonitorService : Service() {
     private var overlayManager: BlockOverlayManager? = null
     private var isMonitoring = false
 
-    // We create these directly instead of Hilt injection since Services
-    // need special handling with foreground services
     private lateinit var blockConfigRepository: BlockConfigRepository
     private lateinit var usagePreferences: UsagePreferences
+
+    // Track current foreground session ourselves, since UsageStatsManager
+    // only updates totalTimeInForeground when the app goes to background
+    private var trackedPackage: String? = null
+    private var trackedSinceMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -60,8 +64,8 @@ class AppMonitorService : Service() {
             while (true) {
                 try {
                     checkForegroundApp()
-                } catch (_: Exception) {
-                    // Don't let an exception kill the monitoring loop
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error in monitoring loop", e)
                 }
                 val interval = getPollingInterval()
                 delay(interval)
@@ -74,39 +78,67 @@ class AppMonitorService : Service() {
 
         // Don't block ourselves
         if (foregroundPkg == packageName) {
+            resetTracking()
             overlayManager?.hideBlockScreen()
             return
         }
 
         val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
         if (foregroundPkg !in blockedPackages) {
+            resetTracking()
             overlayManager?.hideBlockScreen()
             return
         }
 
+        // Track how long this blocked app has been in the foreground this session
+        val now = System.currentTimeMillis()
+        if (trackedPackage != foregroundPkg) {
+            trackedPackage = foregroundPkg
+            trackedSinceMs = now
+        }
+        val activeSessionMs = now - trackedSinceMs
+
         // Check if in a schedule block window
         val inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow()
 
-        // Get usage and limits
-        val usedToday = UsageStatsHelper.getUsageForPackageToday(applicationContext, foregroundPkg)
-        val usedMinutes = usedToday.toMinutes()
+        // Get recorded usage from UsageStatsManager (completed sessions only)
+        val recordedToday = UsageStatsHelper.getUsageForPackageToday(applicationContext, foregroundPkg)
+        val recordedThisHour = UsageStatsHelper.getUsageForPackageThisHour(applicationContext, foregroundPkg)
+
+        // Add the active session time that UsageStatsManager hasn't counted yet
+        val usedMinutesToday = (recordedToday.toMillis() + activeSessionMs) / 60_000
+        val usedMinutesThisHour = (recordedThisHour.toMillis() + activeSessionMs) / 60_000
+
         val dailyLimit = blockConfigRepository.getDailyLimitForToday()
+        val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
         val earnedMinutes = usagePreferences.earnedMinutes.first()
 
-        val totalAllowed = dailyLimit + earnedMinutes
+        val dailyAllowed = (dailyLimit.toLong() + earnedMinutes.toLong())
+        val dailyExceeded = usedMinutesToday >= dailyAllowed
+        val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
 
-        val shouldBlock = inBlockWindow || usedMinutes >= totalAllowed
+        Log.d(TAG, "pkg=$foregroundPkg session=${activeSessionMs/1000}s " +
+                "today=${usedMinutesToday}m/${dailyAllowed}m " +
+                "hour=${usedMinutesThisHour}m/${hourlyLimit}m " +
+                "schedule=$inBlockWindow")
+
+        val shouldBlock = inBlockWindow || dailyExceeded || hourlyExceeded
 
         if (shouldBlock) {
             overlayManager?.showBlockScreen(
                 packageName = foregroundPkg,
-                usedMinutes = usedMinutes,
+                usedMinutes = usedMinutesToday,
                 dailyLimitMinutes = dailyLimit,
                 earnedMinutes = earnedMinutes
             )
         } else {
             overlayManager?.hideBlockScreen()
         }
+    }
+
+    private fun resetTracking() {
+        trackedPackage = null
+        trackedSinceMs = 0L
     }
 
     private fun getPollingInterval(): Long {
@@ -141,6 +173,7 @@ class AppMonitorService : Service() {
     }
 
     companion object {
+        private const val TAG = "AppMonitorService"
         private const val NOTIFICATION_ID = 1001
 
         fun start(context: Context) {

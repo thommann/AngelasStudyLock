@@ -73,4 +73,19 @@ object UsageStatsHelper {
         val totalMs = stats[packageName]?.totalTimeInForeground ?: 0L
         return Duration.ofMillis(totalMs)
     }
+
+    fun getTotalBlockedUsageThisHour(context: Context, blockedPackages: List<String>): Duration {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val zone = ZoneId.systemDefault()
+        val hourStart = LocalDate.now().atTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
+        val startMillis = hourStart.atZone(zone).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+
+        val stats = usm.queryAndAggregateUsageStats(startMillis, now)
+        var totalMs = 0L
+        for (pkg in blockedPackages) {
+            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
+        }
+        return Duration.ofMillis(totalMs)
+    }
 }
