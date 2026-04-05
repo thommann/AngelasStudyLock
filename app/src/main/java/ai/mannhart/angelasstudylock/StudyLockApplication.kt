@@ -47,8 +47,6 @@ class StudyLockApplication : Application(), Configuration.Provider {
             enableVibration(false)
         }
         val nm = getSystemService(NotificationManager::class.java)
-        // Delete and recreate to pick up importance changes
-        nm.deleteNotificationChannel(MONITOR_CHANNEL_ID)
         nm.createNotificationChannel(channel)
     }
 
