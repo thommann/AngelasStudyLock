@@ -13,8 +13,10 @@ import ai.mannhart.angelasstudylock.data.model.Quote
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
 import ai.mannhart.angelasstudylock.service.AppMonitorService
+import ai.mannhart.angelasstudylock.util.UsageStatsHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +47,8 @@ data class LockUiState(
     val showQuoteEditor: Boolean = false,
     val installedApps: List<InstalledApp> = emptyList(),
     val appSearchQuery: String = "",
-    val showResetDialog: Boolean = false
+    val showResetDialog: Boolean = false,
+    val anyLimitReached: Boolean = false
 )
 
 @HiltViewModel
@@ -77,8 +80,38 @@ class LockViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LockUiState())
     val uiState: StateFlow<LockUiState> = _uiState
 
+    init {
+        startLimitCheck()
+    }
+
+    private fun startLimitCheck() {
+        viewModelScope.launch {
+            while (true) {
+                refreshLimitReached()
+                delay(10_000)
+            }
+        }
+    }
+
+    private suspend fun refreshLimitReached() {
+        val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
+        if (blockedPackages.isEmpty()) {
+            _uiState.update { it.copy(anyLimitReached = false) }
+            return
+        }
+        val todayMs = UsageStatsHelper.getTotalBlockedUsageToday(context, blockedPackages).toMillis()
+        val thisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(context, blockedPackages).toMillis()
+        val dailyLimit = blockConfigRepository.getDailyLimitForToday()
+        val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
+        val inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow()
+        val reached = inBlockWindow || todayMs / 60_000 >= dailyLimit || thisHourMs / 60_000 >= hourlyLimit
+        _uiState.update { it.copy(anyLimitReached = reached) }
+    }
+
     fun toggleService(enabled: Boolean) {
         viewModelScope.launch {
+            // Don't allow disabling when a limit is reached
+            if (!enabled && _uiState.value.anyLimitReached) return@launch
             usageRepository.setServiceEnabled(enabled)
             if (enabled) {
                 AppMonitorService.start(context)
@@ -129,6 +162,8 @@ class LockViewModel @Inject constructor(
     }
 
     fun toggleAppBlocked(app: InstalledApp) {
+        // Don't allow removing apps from block list when service is enabled
+        if (app.isBlocked && state.value.serviceEnabled) return
         viewModelScope.launch {
             blockConfigRepository.setAppBlocked(app.packageName, app.displayName, !app.isBlocked)
             _uiState.update { state ->

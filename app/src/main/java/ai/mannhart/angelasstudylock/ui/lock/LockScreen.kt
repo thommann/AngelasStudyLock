@@ -69,6 +69,7 @@ fun LockScreen(
             onSearchChange = { viewModel.updateAppSearch(it) },
             onToggle = { viewModel.toggleAppBlocked(it) },
             onBack = { viewModel.dismissAppPicker() },
+            serviceEnabled = state.serviceEnabled,
             modifier = modifier
         )
         return
@@ -125,23 +126,32 @@ fun LockScreen(
 
             // Service toggle
             item {
+                val canDisable = !uiState.anyLimitReached || !state.serviceEnabled
                 SectionCard(title = "Monitoring Service") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("Enable app blocking")
                             Text(
                                 text = if (state.serviceEnabled) "Active" else "Inactive",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (!canDisable) {
+                                Text(
+                                    text = "Cannot disable while a limit is reached",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                         Switch(
                             checked = state.serviceEnabled,
-                            onCheckedChange = { viewModel.toggleService(it) }
+                            onCheckedChange = { viewModel.toggleService(it) },
+                            enabled = canDisable || !state.serviceEnabled
                         )
                     }
                 }
@@ -305,12 +315,21 @@ private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, su
 @Composable
 private fun AppPickerScreen(
     apps: List<InstalledApp>, searchQuery: String, onSearchChange: (String) -> Unit,
-    onToggle: (InstalledApp) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
+    onToggle: (InstalledApp) -> Unit, onBack: () -> Unit, serviceEnabled: Boolean,
+    modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize().padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back") }
             Text("Select Apps to Block", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        if (serviceEnabled) {
+            Text(
+                text = "Disable blocking to remove apps",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 48.dp)
+            )
         }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(value = searchQuery, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search apps...") }, singleLine = true)
@@ -318,8 +337,13 @@ private fun AppPickerScreen(
         val filtered = if (searchQuery.isBlank()) apps else apps.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
         LazyColumn {
             items(filtered, key = { it.packageName }) { app ->
+                val canToggle = !app.isBlocked || !serviceEnabled
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = app.isBlocked, onCheckedChange = { onToggle(app) })
+                    Checkbox(
+                        checked = app.isBlocked,
+                        onCheckedChange = { if (canToggle) onToggle(app) },
+                        enabled = canToggle
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(app.displayName, fontSize = 14.sp)
