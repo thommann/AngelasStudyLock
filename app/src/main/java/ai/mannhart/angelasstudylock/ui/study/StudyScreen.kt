@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -247,38 +248,48 @@ fun StudyScreen(
                 }
             } else {
                 state.currentQuestion?.let { question ->
-                    // Album, topic, and status row
+                    // Album, topic, and status row — single line, no wrapping
+                    // Priority: status (always full) > album (shrink 2nd) > topic (shrink 1st)
+                    val albumName = state.albums.find { it.id == question.albumId }
+                        ?.name?.split("::")?.last()?.trim()
+                    val hasTopic = question.topicTag.isNotBlank()
+                    val hasAlbum = albumName != null
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val albumName = state.albums.find { it.id == question.albumId }
-                            ?.name?.split("::")?.last()?.trim()
-                        if (albumName != null) {
+                        if (hasAlbum) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.weight(2f, fill = false)
                             ) {
                                 Text(
-                                    text = albumName,
+                                    text = albumName!!,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        if (question.topicTag.isNotBlank()) {
+                        if (hasTopic) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier.weight(1f, fill = false)
                             ) {
                                 Text(
                                     text = question.topicTag,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
@@ -291,7 +302,8 @@ fun StudyScreen(
                                 text = question.studyStatus.displayName,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1
                             )
                         }
                     }
