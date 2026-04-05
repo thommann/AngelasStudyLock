@@ -32,6 +32,26 @@ Firebase project: `angelasstudylock`
 - `app/google-services.json` — Firebase config (not committed)
 - `app/schemas/` — Room schema exports (not committed)
 
+## Debugging
+
+Read device logs with adb (SDK path: `/home/thomas/Android/Sdk`):
+
+```bash
+ADB=/home/thomas/Android/Sdk/platform-tools/adb
+
+# Live logcat filtered to the app
+$ADB logcat --pid=$($ADB shell pidof ai.mannhart.angelasstudylock)
+
+# Crash stack traces (dump mode)
+$ADB logcat -d | grep -A 30 "FATAL\|AndroidRuntime" | head -50
+
+# Filter to app package
+$ADB logcat -d | grep "angelasstudylock" | tail -50
+
+# WorkManager / Hilt worker errors
+$ADB logcat -d | grep "WM-WorkerFactory" | tail -20
+```
+
 ## Conventions
 
 - Min SDK and target SDK are both 36
