@@ -675,6 +675,7 @@ private fun QuestionCard(
 
             HtmlText(
                 html = question.questionText,
+                modifier = Modifier.fillMaxWidth(),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
@@ -684,6 +685,7 @@ private fun QuestionCard(
 
             HtmlText(
                 html = question.answerText,
+                modifier = Modifier.fillMaxWidth(),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START

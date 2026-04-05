@@ -1,15 +1,22 @@
 package ai.mannhart.angelasstudylock.di
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.content.res.ResourcesCompat
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ai.mannhart.angelasstudylock.R
 import ai.mannhart.angelasstudylock.data.datastore.dataStore
+import ai.mannhart.angelasstudylock.util.AnkiImporter
 import androidx.room.migration.Migration
+import java.io.File
+import java.io.FileOutputStream
 import ai.mannhart.angelasstudylock.data.db.AlbumDao
 import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.db.BlockConfigDao
@@ -101,6 +108,30 @@ object DatabaseModule {
                 val count = cursor.getInt(0)
                 cursor.close()
                 if (count == 0) {
+                    // Save seed images to anki_media for image-based questions
+                    val mediaDir = AnkiImporter.getMediaDir(context)
+                    val seedImages = mapOf(
+                        "app_logo.png" to R.drawable.ic_launcher_foreground,
+                        "lock_icon.png" to R.drawable.ic_lock
+                    )
+                    for ((filename, resId) in seedImages) {
+                        val file = File(mediaDir, filename)
+                        if (!file.exists()) {
+                            val drawable = ResourcesCompat.getDrawable(context.resources, resId, context.theme)
+                            if (drawable != null) {
+                                val w = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 256
+                                val h = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 256
+                                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                val canvas = Canvas(bitmap)
+                                drawable.setBounds(0, 0, w, h)
+                                drawable.draw(canvas)
+                                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                                bitmap.recycle()
+                            }
+                        }
+                    }
+                    val mediaPath = mediaDir.absolutePath
+
                     // Seed questions with hierarchical albums (album::sub-album)
                     val questions = listOf(
                         Triple("What is the capital of France?", "Paris", "Science::Geography"),
@@ -113,6 +144,16 @@ object DatabaseModule {
                         Triple("Who wrote 'Romeo and Juliet'?", "William Shakespeare", "Humanities::Literature"),
                         Triple("In which year did World War II end?", "1945", "Humanities::History"),
                         Triple("Who painted the Mona Lisa?", "Leonardo da Vinci", "Humanities::Art"),
+                        Triple(
+                            "What app does this logo belong to?<br><img src=\"file://$mediaPath/app_logo.png\">",
+                            "Angela's Study Lock",
+                            "App::Visual"
+                        ),
+                        Triple(
+                            "What does this icon represent in the app?<br><img src=\"file://$mediaPath/lock_icon.png\">",
+                            "The Lock tab — where you configure app blocking, limits, and schedules",
+                            "App::Visual"
+                        ),
                     )
                     // Create albums for each unique path (including parents)
                     val albumIds = mutableMapOf<String, Long>()

@@ -56,7 +56,7 @@ fun HtmlText(
                                 drawable?.let {
                                     val maxWidth = textView.width.takeIf { w -> w > 0 } ?: 800
                                     val ratio = it.intrinsicHeight.toFloat() / it.intrinsicWidth.toFloat()
-                                    val width = minOf(it.intrinsicWidth, maxWidth)
+                                    val width = maxWidth
                                     val height = (width * ratio).toInt()
                                     it.setBounds(0, 0, width, height)
                                 }

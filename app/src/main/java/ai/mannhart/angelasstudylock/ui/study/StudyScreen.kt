@@ -338,11 +338,12 @@ fun StudyScreen(
                             if (state.isAnswerRevealed) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     HtmlText(
                                         html = question.answerText,
-                                        modifier = Modifier.padding(16.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
                                         fontSize = 16.sp,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -352,6 +353,7 @@ fun StudyScreen(
 
                             HtmlText(
                                 html = question.questionText,
+                                modifier = Modifier.fillMaxWidth(),
                                 fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
