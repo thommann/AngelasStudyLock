@@ -362,7 +362,7 @@ private fun TreeAlbumCard(
     var expanded by remember { mutableStateOf(true) }
     val hasChildren = node.children.isNotEmpty()
 
-    Column(modifier = Modifier.padding(start = (depth * 16).dp)) {
+    Column(modifier = Modifier.padding(start = if (depth > 0) 16.dp else 0.dp)) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
