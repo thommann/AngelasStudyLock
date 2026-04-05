@@ -17,9 +17,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FolderOpen
@@ -30,6 +39,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +57,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +76,22 @@ fun AlbumsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val albumCounts by viewModel.albumCounts.collectAsStateWithLifecycle()
+    val importState by viewModel.importState.collectAsStateWithLifecycle()
+    val rewardState by viewModel.rewardState.collectAsStateWithLifecycle()
+
+    if (importState.showImportScreen) {
+        BackHandler { viewModel.dismissQuestionImport() }
+        QuestionImportScreen(
+            onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
+            onImportApkg = { uri ->
+                viewModel.importApkg(uri)
+                viewModel.dismissQuestionImport()
+            },
+            onBack = { viewModel.dismissQuestionImport() },
+            modifier = modifier
+        )
+        return
+    }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -77,6 +107,8 @@ fun AlbumsScreen(
             AlbumOverview(
                 state = state,
                 albumCounts = albumCounts,
+                importState = importState,
+                rewardState = rewardState,
                 viewModel = viewModel
             )
         }
@@ -124,6 +156,8 @@ private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNod
 private fun AlbumOverview(
     state: AlbumsScreenState,
     albumCounts: Map<Long, Int>,
+    importState: AlbumViewModel.ImportState,
+    rewardState: Triple<Int, Int, Int>,
     viewModel: AlbumViewModel
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -221,19 +255,96 @@ private fun AlbumOverview(
             }
         }
 
+        // Rewards config
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionCard(title = "Rewards") {
+                Text("Configure how many minutes are earned per correct answer", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(8.dp))
+                val (perCorrect, streakLen, bonus) = rewardState
+                LimitRow(label = "Per correct", value = perCorrect, onValueChange = { viewModel.setMinutesPerCorrect(it) })
+                LimitRow(label = "Streak", value = streakLen, onValueChange = { viewModel.setStreakLength(it) }, suffix = "")
+                LimitRow(label = "Bonus", value = bonus, onValueChange = { viewModel.setStreakBonus(it) })
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Every $streakLen correct in a row \u2192 +${bonus}m bonus", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // Questions management
+        item {
+            SectionCard(title = "Questions") {
+                if (importState.isImporting) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Importing\u2026", fontSize = 14.sp)
+                    }
+                }
+                importState.importMessage?.let { msg ->
+                    Surface(
+                        color = if (msg.startsWith("Import failed")) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = msg, modifier = Modifier.padding(12.dp), fontSize = 13.sp,
+                            color = if (msg.startsWith("Import failed")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                OutlinedButton(
+                    onClick = { viewModel.clearImportMessage(); viewModel.showQuestionImport() },
+                    modifier = Modifier.fillMaxWidth(), enabled = !importState.isImporting
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(modifier = Modifier.width(8.dp)); Text("Add / Import Questions")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { viewModel.showDeleteAllDialog() }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null); Spacer(modifier = Modifier.width(8.dp)); Text("Delete All Questions")
+                }
+            }
+        }
+
+        // Reset Questions
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = { viewModel.showResetQuestionsDialog() }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+            ) { Text("Reset Questions & Albums") }
+        }
+
         item { Spacer(modifier = Modifier.height(32.dp)) }
     }
 
     if (showCreateDialog) {
         TextInputDialog(
-            title = "New Album",
-            label = "Album name",
-            confirmText = "Create",
+            title = "New Album", label = "Album name", confirmText = "Create",
             onDismiss = { showCreateDialog = false },
-            onConfirm = { name ->
-                viewModel.createAlbum(name)
-                showCreateDialog = false
-            }
+            onConfirm = { name -> viewModel.createAlbum(name); showCreateDialog = false }
+        )
+    }
+
+    if (importState.showDeleteAllDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissDeleteAllDialog() },
+            title = { Text("Delete All Questions") },
+            text = { Text("This will permanently delete all questions and cannot be undone.") },
+            confirmButton = { TextButton(onClick = { viewModel.deleteAllQuestions(); viewModel.dismissDeleteAllDialog() }) { Text("Delete All", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { viewModel.dismissDeleteAllDialog() }) { Text("Cancel") } }
+        )
+    }
+
+    if (importState.showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissResetQuestionsDialog() },
+            title = { Text("Reset Questions") },
+            text = { Text("This will delete all questions, albums, and reward settings, then restore the default sample questions. Lock settings are not affected.") },
+            confirmButton = { TextButton(onClick = { viewModel.resetQuestions() }) { Text("Reset", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { viewModel.dismissResetQuestionsDialog() }) { Text("Cancel") } }
         )
     }
 }
@@ -643,4 +754,91 @@ private fun TextInputDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, suffix: String = "min") {
+    var textValue by remember(value) { mutableStateOf(value.toString()) }
+    var isEditing by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 14.sp, modifier = Modifier.width(80.dp))
+        OutlinedTextField(
+            value = if (isEditing) textValue else value.toString(),
+            onValueChange = { text -> textValue = text.filter { it.isDigit() }; textValue.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) } },
+            modifier = Modifier.width(100.dp).onFocusChanged { state ->
+                if (state.isFocused) { isEditing = true; textValue = "" }
+                else { isEditing = false; if (textValue.isBlank()) textValue = value.toString() }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            suffix = if (suffix.isNotEmpty()) {{ Text(suffix) }} else null
+        )
+    }
+}
+
+@Composable
+private fun QuestionImportScreen(
+    onAddQuestion: (String, String, String) -> Unit,
+    onImportApkg: (Uri) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var questionText by remember { mutableStateOf("") }
+    var answerText by remember { mutableStateOf("") }
+    var topicTag by remember { mutableStateOf("") }
+    val apkgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { onImportApkg(it) }
+    }
+    Column(modifier = modifier.fillMaxSize().padding(20.dp).verticalScroll(rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back") }
+            Text("Add Questions", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Add Single Question", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(value = questionText, onValueChange = { questionText = it }, label = { Text("Question") }, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(value = answerText, onValueChange = { answerText = it }, label = { Text("Answer") }, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(value = topicTag, onValueChange = { topicTag = it }, label = { Text("Topic (optional)") }, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = { if (questionText.isNotBlank() && answerText.isNotBlank()) { onAddQuestion(questionText, answerText, topicTag); questionText = ""; answerText = ""; topicTag = "" } },
+                    modifier = Modifier.fillMaxWidth(), enabled = questionText.isNotBlank() && answerText.isNotBlank()
+                ) { Text("Add Question") }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Import Anki Deck", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Import .apkg files exported from Anki", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(onClick = { apkgLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.FileUpload, contentDescription = null); Spacer(modifier = Modifier.width(8.dp)); Text("Choose .apkg File")
+                }
+            }
+        }
+    }
 }

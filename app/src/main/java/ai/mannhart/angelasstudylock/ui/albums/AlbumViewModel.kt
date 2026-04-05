@@ -2,10 +2,17 @@ package ai.mannhart.angelasstudylock.ui.albums
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
+import ai.mannhart.angelasstudylock.data.repository.UsageRepository
+import ai.mannhart.angelasstudylock.util.AnkiImporter
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +46,11 @@ data class AlbumDetailState(
 
 @HiltViewModel
 class AlbumViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val questionRepository: QuestionRepository,
-    private val albumRepository: AlbumRepository
+    private val albumRepository: AlbumRepository,
+    private val usageRepository: UsageRepository,
+    private val database: AppDatabase
 ) : ViewModel() {
 
     val state: StateFlow<AlbumsScreenState> = combine(
@@ -171,6 +181,79 @@ class AlbumViewModel @Inject constructor(
     fun deleteAllQuestionsInAlbum(albumId: Long) {
         viewModelScope.launch {
             questionRepository.deleteQuestionsByAlbum(albumId)
+        }
+    }
+
+    // --- Reward config ---
+    val rewardState = combine(
+        usageRepository.minutesPerCorrect,
+        usageRepository.streakLength,
+        usageRepository.streakBonus
+    ) { perCorrect, streakLen, bonus ->
+        Triple(perCorrect, streakLen, bonus)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Triple(1, 10, 10))
+
+    fun setMinutesPerCorrect(minutes: Int) { viewModelScope.launch { usageRepository.setMinutesPerCorrect(minutes) } }
+    fun setStreakLength(length: Int) { viewModelScope.launch { usageRepository.setStreakLength(length) } }
+    fun setStreakBonus(bonus: Int) { viewModelScope.launch { usageRepository.setStreakBonus(bonus) } }
+
+    // --- Question import ---
+    private val _importState = MutableStateFlow(ImportState())
+    val importState: StateFlow<ImportState> = _importState
+
+    data class ImportState(
+        val showImportScreen: Boolean = false,
+        val isImporting: Boolean = false,
+        val importMessage: String? = null,
+        val showDeleteAllDialog: Boolean = false,
+        val showResetDialog: Boolean = false
+    )
+
+    fun showQuestionImport() { _importState.update { it.copy(showImportScreen = true) } }
+    fun dismissQuestionImport() { _importState.update { it.copy(showImportScreen = false) } }
+    fun clearImportMessage() { _importState.update { it.copy(importMessage = null) } }
+    fun showDeleteAllDialog() { _importState.update { it.copy(showDeleteAllDialog = true) } }
+    fun dismissDeleteAllDialog() { _importState.update { it.copy(showDeleteAllDialog = false) } }
+    fun showResetQuestionsDialog() { _importState.update { it.copy(showResetDialog = true) } }
+    fun dismissResetQuestionsDialog() { _importState.update { it.copy(showResetDialog = false) } }
+
+    fun addQuestion(questionText: String, answerText: String, topicTag: String) {
+        viewModelScope.launch {
+            questionRepository.insertQuestion(Question(questionText = questionText, answerText = answerText, topicTag = topicTag))
+        }
+    }
+
+    fun importApkg(uri: Uri) {
+        viewModelScope.launch {
+            _importState.update { it.copy(isImporting = true, importMessage = null) }
+            try {
+                val result = AnkiImporter.import(context, uri)
+                for ((deckName, questions) in result.questionsByDeck) {
+                    val albumId = albumRepository.getOrCreateAlbum(deckName)
+                    val mapped = questions.map { it.copy(albumId = albumId) }
+                    questionRepository.insertQuestions(mapped)
+                }
+                val deckNames = result.questionsByDeck.keys.joinToString(", ") { "'$it'" }
+                _importState.update { it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames") }
+            } catch (e: Exception) {
+                _importState.update { it.copy(isImporting = false, importMessage = "Import failed: ${e.message}") }
+            }
+        }
+    }
+
+    fun resetQuestions() {
+        viewModelScope.launch {
+            questionRepository.deleteAllQuestions()
+            albumRepository.deleteAllAlbums()
+            usageRepository.setMinutesPerCorrect(1)
+            usageRepository.setStreakLength(10)
+            usageRepository.setStreakBonus(10)
+            database.close()
+            context.deleteDatabase("studylock.db")
+            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            context.startActivity(intent)
+            Runtime.getRuntime().exit(0)
         }
     }
 }

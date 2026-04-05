@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -30,10 +30,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.mannhart.angelasstudylock.ui.albums.AlbumViewModel
 import ai.mannhart.angelasstudylock.ui.albums.AlbumsScreen
+import ai.mannhart.angelasstudylock.ui.lock.LockScreen
+import ai.mannhart.angelasstudylock.ui.lock.LockViewModel
 import ai.mannhart.angelasstudylock.ui.onboarding.OnboardingViewModel
 import ai.mannhart.angelasstudylock.ui.onboarding.PermissionOnboardingScreen
-import ai.mannhart.angelasstudylock.ui.settings.SettingsScreen
-import ai.mannhart.angelasstudylock.ui.settings.SettingsViewModel
 import ai.mannhart.angelasstudylock.ui.study.StudyScreen
 import ai.mannhart.angelasstudylock.ui.study.StudyViewModel
 import ai.mannhart.angelasstudylock.ui.theme.AngelasStudyLockTheme
@@ -59,7 +59,7 @@ enum class AppDestination(
 ) {
     STUDY("Study", Icons.AutoMirrored.Default.MenuBook),
     ALBUMS("Albums", Icons.Default.FolderOpen),
-    SETTINGS("Settings", Icons.Default.Settings),
+    LOCK("Lock", Icons.Default.Lock),
 }
 
 @Composable
@@ -95,7 +95,7 @@ fun MainNavigation() {
 
     val studyViewModel: StudyViewModel = hiltViewModel()
     val albumViewModel: AlbumViewModel = hiltViewModel()
-    val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val lockViewModel: LockViewModel = hiltViewModel()
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -112,7 +112,7 @@ fun MainNavigation() {
                     onClick = {
                         if (destination == currentDestination) {
                             when (destination) {
-                                AppDestination.SETTINGS -> settingsViewModel.resetToHome()
+                                AppDestination.LOCK -> lockViewModel.resetToHome()
                                 AppDestination.ALBUMS -> albumViewModel.clearSelection()
                                 else -> {}
                             }
@@ -133,12 +133,11 @@ fun MainNavigation() {
                     viewModel = albumViewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
-                AppDestination.SETTINGS -> SettingsScreen(
-                    viewModel = settingsViewModel,
+                AppDestination.LOCK -> LockScreen(
+                    viewModel = lockViewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
             }
         }
     }
 }
-

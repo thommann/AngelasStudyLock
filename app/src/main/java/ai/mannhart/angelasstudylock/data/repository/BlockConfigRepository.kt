@@ -99,6 +99,13 @@ class BlockConfigRepository @Inject constructor(
 
     private fun DayOfWeek.toIsoDayNumber(): Int = this.value // 1=Monday .. 7=Sunday
 
+    suspend fun clearAll() {
+        blockConfigDao.deleteAllBlockedApps()
+        blockConfigDao.deleteAllDailyLimits()
+        blockConfigDao.deleteAllHourlyLimits()
+        blockConfigDao.deleteAllScheduleEntries()
+    }
+
     companion object {
         const val DEFAULT_DAILY_LIMIT = 30
         const val DEFAULT_HOURLY_LIMIT = 15

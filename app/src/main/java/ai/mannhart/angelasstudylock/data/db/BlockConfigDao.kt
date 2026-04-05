@@ -78,4 +78,16 @@ interface BlockConfigDao {
 
     @Query("DELETE FROM block_schedule_entries WHERE id = :id")
     suspend fun deleteScheduleEntryById(id: Long)
+
+    @Query("DELETE FROM blocked_apps")
+    suspend fun deleteAllBlockedApps()
+
+    @Query("DELETE FROM daily_limits")
+    suspend fun deleteAllDailyLimits()
+
+    @Query("DELETE FROM hourly_limits")
+    suspend fun deleteAllHourlyLimits()
+
+    @Query("DELETE FROM block_schedule_entries")
+    suspend fun deleteAllScheduleEntries()
 }

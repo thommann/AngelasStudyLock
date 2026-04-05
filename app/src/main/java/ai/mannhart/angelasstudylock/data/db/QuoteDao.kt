@@ -25,4 +25,7 @@ interface QuoteDao {
 
     @Query("SELECT COUNT(*) FROM quotes")
     suspend fun getCount(): Int
+
+    @Query("DELETE FROM quotes")
+    suspend fun deleteAll()
 }
