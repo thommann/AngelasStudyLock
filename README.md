@@ -26,17 +26,18 @@ Releases are distributed via **Firebase App Distribution** (project: `angelasstu
 
 firebase appdistribution:distribute \
   app/build/outputs/apk/release/app-release.apk \
-  --app 1:958625893025:android:d4260692c927bcfeb03ee0
+  --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
+  --groups "all-testers"
 ```
 
-To notify testers and include release notes:
+To include release notes:
 
 ```bash
 firebase appdistribution:distribute \
   app/build/outputs/apk/release/app-release.apk \
   --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
-  --release-notes "What changed in this release" \
-  --testers "email1@example.com,email2@example.com"
+  --groups "all-testers" \
+  --release-notes "What changed in this release"
 ```
 
 ### Managing testers

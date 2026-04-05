@@ -20,7 +20,8 @@ Releases go through **Firebase App Distribution** using the Firebase CLI (the Gr
 ```bash
 firebase appdistribution:distribute \
   app/build/outputs/apk/release/app-release.apk \
-  --app 1:958625893025:android:d4260692c927bcfeb03ee0
+  --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
+  --groups "all-testers"
 ```
 
 Firebase project: `angelasstudylock`
