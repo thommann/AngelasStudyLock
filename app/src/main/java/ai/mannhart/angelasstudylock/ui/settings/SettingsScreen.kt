@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -87,6 +89,7 @@ fun SettingsScreen(
             onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
             onImportCsv = { viewModel.importQuestionsFromCsv(it) },
             onImportApkg = { viewModel.importApkg(it) },
+            isImporting = uiState.isImporting,
             importMessage = uiState.importMessage,
             onBack = {
                 viewModel.clearImportMessage()
@@ -472,6 +475,7 @@ private fun QuestionImportScreen(
     onAddQuestion: (String, String, String) -> Unit,
     onImportCsv: (String) -> Unit,
     onImportApkg: (Uri) -> Unit,
+    isImporting: Boolean,
     importMessage: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -581,7 +585,8 @@ private fun QuestionImportScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { csvLauncher.launch(arrayOf("text/*")) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isImporting
                 ) {
                     Icon(Icons.Default.FileUpload, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -608,7 +613,8 @@ private fun QuestionImportScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { apkgLauncher.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isImporting
                 ) {
                     Icon(Icons.Default.FileUpload, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -617,10 +623,48 @@ private fun QuestionImportScreen(
             }
         }
 
-        // Import result message
+        // Import progress / result
+        if (isImporting) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text("Importing\u2026", fontSize = 14.sp)
+                }
+            }
+        }
         importMessage?.let {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(16.dp))
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (it.startsWith("Import failed"))
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    else MaterialTheme.colorScheme.primaryContainer
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    text = it,
+                    modifier = Modifier.padding(16.dp),
+                    fontSize = 14.sp,
+                    color = if (it.startsWith("Import failed"))
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    else MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         }
     }
 }

@@ -52,6 +52,7 @@ data class SettingsState(
     val showQuoteEditor: Boolean = false,
     val installedApps: List<InstalledApp> = emptyList(),
     val appSearchQuery: String = "",
+    val isImporting: Boolean = false,
     val importMessage: String? = null
 )
 
@@ -237,15 +238,16 @@ class SettingsViewModel @Inject constructor(
 
     fun importApkg(uri: Uri) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isImporting = true, importMessage = null) }
             try {
                 val result = AnkiImporter.import(context, uri)
                 questionRepository.insertQuestions(result.questions)
                 _uiState.update {
-                    it.copy(importMessage = "Imported ${result.questions.size} questions from '${result.deckName}'")
+                    it.copy(isImporting = false, importMessage = "Imported ${result.questions.size} questions from '${result.deckName}'")
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(importMessage = "Import failed: ${e.message}")
+                    it.copy(isImporting = false, importMessage = "Import failed: ${e.message}")
                 }
             }
         }
