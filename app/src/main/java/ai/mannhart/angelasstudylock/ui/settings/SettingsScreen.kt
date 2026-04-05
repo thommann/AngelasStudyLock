@@ -388,8 +388,41 @@ fun SettingsScreen(
                 }
             }
 
+            // Factory Reset
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = { viewModel.showFactoryResetDialog() },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Factory Reset")
+                }
+            }
+
             item { Spacer(modifier = Modifier.height(32.dp)) }
         }
+    }
+
+    if (uiState.showFactoryResetDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissFactoryResetDialog() },
+            title = { Text("Factory Reset") },
+            text = { Text("This will delete all questions, albums, and settings and restore the app to its default state. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.factoryReset() }) {
+                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissFactoryResetDialog() }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     if (uiState.showDeleteAllDialog) {

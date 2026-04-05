@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.db.QuoteDao
 import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
 import ai.mannhart.angelasstudylock.data.model.BlockedApp
@@ -55,7 +56,8 @@ data class SettingsState(
     val appSearchQuery: String = "",
     val isImporting: Boolean = false,
     val importMessage: String? = null,
-    val showDeleteAllDialog: Boolean = false
+    val showDeleteAllDialog: Boolean = false,
+    val showFactoryResetDialog: Boolean = false
 )
 
 @HiltViewModel
@@ -65,7 +67,8 @@ class SettingsViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     private val questionRepository: QuestionRepository,
     private val albumRepository: AlbumRepository,
-    private val quoteDao: QuoteDao
+    private val quoteDao: QuoteDao,
+    private val database: AppDatabase
 ) : ViewModel() {
 
     private val blockingState = combine(
@@ -276,6 +279,21 @@ class SettingsViewModel @Inject constructor(
     fun deleteAllQuestions() {
         viewModelScope.launch {
             questionRepository.deleteAllQuestions()
+        }
+    }
+
+    fun showFactoryResetDialog() {
+        _uiState.update { it.copy(showFactoryResetDialog = true) }
+    }
+
+    fun dismissFactoryResetDialog() {
+        _uiState.update { it.copy(showFactoryResetDialog = false) }
+    }
+
+    fun factoryReset() {
+        viewModelScope.launch {
+            database.clearAllTables()
+            _uiState.value = SettingsState()
         }
     }
 
