@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import ai.mannhart.angelasstudylock.service.AppMonitorService
-import kotlinx.coroutines.delay
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
@@ -265,14 +264,14 @@ class AlbumViewModel @Inject constructor(
             usageRepository.setStreakLength(10)
             usageRepository.setStreakBonus(10)
             AppMonitorService.stop(context)
-            // Don't close() the database — other Hilt singletons still hold references.
-            // Just delete it; the process kill below ensures clean state on restart.
             context.deleteDatabase("studylock.db")
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             context.startActivity(intent)
-            delay(200)
-            Runtime.getRuntime().exit(0)
+            // Kill the process so Hilt recreates the DB singleton on restart.
+            // exitProcess/Runtime.exit race with the activity launch; killProcess
+            // lets the system finish delivering the intent first.
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
 }
