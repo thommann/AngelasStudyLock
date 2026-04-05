@@ -3,6 +3,7 @@ package ai.mannhart.angelasstudylock.ui.study
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +82,7 @@ fun StudyScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("${state.earnedMinutesToday}m", fontWeight = FontWeight.Bold, fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.primary)
-                        Text("Earned", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Earned", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -244,12 +244,13 @@ fun StudyScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            FilledTonalButton(
+                            OutlinedButton(
                                 onClick = { viewModel.markWrong() },
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                                )
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.tertiary
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -321,7 +322,7 @@ private fun StatChip(
             Spacer(modifier = Modifier.width(6.dp))
             Column {
                 Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(text = label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -401,6 +402,6 @@ private fun UsageStat(label: String, used: Long, limit: Int) {
             color = if (used >= limit) MaterialTheme.colorScheme.tertiary
                     else MaterialTheme.colorScheme.onSurface
         )
-        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

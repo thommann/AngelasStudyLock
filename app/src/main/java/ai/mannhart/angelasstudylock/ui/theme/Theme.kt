@@ -27,6 +27,7 @@ private val StudyLockColorScheme = darkColorScheme(
     outlineVariant = TextTertiary,
     inverseSurface = TextPrimary,
     inverseOnSurface = Background,
+    surfaceTint = Accent,
 )
 
 @Composable

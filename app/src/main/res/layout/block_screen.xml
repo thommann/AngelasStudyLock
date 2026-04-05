@@ -128,11 +128,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:background="@drawable/accent_bar"
+        android:background="@drawable/outline_button_background"
         android:padding="16dp"
         android:text="Close"
-        android:textColor="#FFFFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:textColor="#FF9B6DBF"
+        android:textSize="16sp" />
 
 </LinearLayout>
