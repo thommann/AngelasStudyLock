@@ -3,6 +3,7 @@ package ai.mannhart.angelasstudylock.ui.study
 import android.graphics.drawable.Drawable
 import android.text.Html
 import android.widget.TextView
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,7 +24,6 @@ fun HtmlText(
     val hasHtml = html.contains('<') || html.contains("file://")
 
     if (!hasHtml) {
-        // Plain text — use regular Text for performance
         androidx.compose.material3.Text(
             text = html,
             modifier = modifier,
@@ -34,38 +34,46 @@ fun HtmlText(
         )
     } else {
         AndroidView(
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             factory = { context ->
                 TextView(context).apply {
-                    setTextColor(if (color != Color.Unspecified) color.toArgb()
-                                else android.graphics.Color.WHITE)
+                    setTextColor(
+                        if (color != Color.Unspecified) color.toArgb()
+                        else android.graphics.Color.WHITE
+                    )
                     textSize = fontSize.value
                     this.textAlignment = textAlignment
                 }
             },
             update = { textView ->
-                val imageGetter = Html.ImageGetter { source ->
-                    try {
-                        val path = source.removePrefix("file://")
-                        val file = File(path)
-                        if (file.exists()) {
-                            val drawable = Drawable.createFromPath(file.absolutePath)
-                            drawable?.let {
-                                val maxWidth = textView.width.takeIf { w -> w > 0 } ?: 800
-                                val ratio = it.intrinsicHeight.toFloat() / it.intrinsicWidth.toFloat()
-                                val width = minOf(it.intrinsicWidth, maxWidth)
-                                val height = (width * ratio).toInt()
-                                it.setBounds(0, 0, width, height)
-                            }
-                            drawable
-                        } else null
-                    } catch (_: Exception) {
-                        null
+                fun renderHtml() {
+                    val imageGetter = Html.ImageGetter { source ->
+                        try {
+                            val path = source.removePrefix("file://")
+                            val file = File(path)
+                            if (file.exists()) {
+                                val drawable = Drawable.createFromPath(file.absolutePath)
+                                drawable?.let {
+                                    val maxWidth = textView.width.takeIf { w -> w > 0 } ?: 800
+                                    val ratio = it.intrinsicHeight.toFloat() / it.intrinsicWidth.toFloat()
+                                    val width = minOf(it.intrinsicWidth, maxWidth)
+                                    val height = (width * ratio).toInt()
+                                    it.setBounds(0, 0, width, height)
+                                }
+                                drawable
+                            } else null
+                        } catch (_: Exception) {
+                            null
+                        }
                     }
+                    textView.text = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT, imageGetter, null)
                 }
 
-                val spanned = Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT, imageGetter, null)
-                textView.text = spanned
+                renderHtml()
+                // Re-render after layout when actual width is available for correct image sizing
+                if (textView.width == 0) {
+                    textView.post { renderHtml() }
+                }
 
                 if (color != Color.Unspecified) {
                     textView.setTextColor(color.toArgb())

@@ -181,9 +181,10 @@ object AnkiImporter {
 
     private fun resolveMediaPaths(html: String, mediaPath: String): String {
         // Replace <img src="filename"> with <img src="file:///path/filename">
+        // Handles quotes (single/double), extra attributes before src, and whitespace
         return html
-            .replace(Regex("""<img\s+src="(?!file://|http)([^"]+)"""")) {
-                """<img src="file://$mediaPath/${it.groupValues[1]}""""
+            .replace(Regex("""<img\s+([^>]*?)src=["'](?!file://|https?://)([^"']+)["']""")) {
+                """<img ${it.groupValues[1]}src="file://$mediaPath/${it.groupValues[2]}""""
             }
             // Also handle [sound:filename.mp3] by removing them (no audio support)
             .replace(Regex("""\[sound:[^\]]+\]"""), "")
