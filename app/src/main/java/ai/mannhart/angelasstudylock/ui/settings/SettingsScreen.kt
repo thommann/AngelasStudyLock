@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -298,6 +299,9 @@ private fun LimitRow(
     value: Int,
     onValueChange: (Int) -> Unit
 ) {
+    var textValue by remember(value) { mutableStateOf(value.toString()) }
+    var isEditing by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -307,11 +311,23 @@ private fun LimitRow(
     ) {
         Text(text = label, fontSize = 14.sp, modifier = Modifier.width(48.dp))
         OutlinedTextField(
-            value = value.toString(),
+            value = if (isEditing) textValue else value.toString(),
             onValueChange = { text ->
-                text.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) }
+                textValue = text.filter { it.isDigit() }
+                textValue.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) }
             },
-            modifier = Modifier.width(80.dp),
+            modifier = Modifier.width(100.dp)
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        isEditing = true
+                        textValue = ""
+                    } else {
+                        isEditing = false
+                        if (textValue.isBlank()) {
+                            textValue = value.toString()
+                        }
+                    }
+                },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             suffix = { Text("min") }
