@@ -269,7 +269,8 @@ fun SettingsScreen(
                     LimitRow(
                         label = "Streak",
                         value = state.streakLength,
-                        onValueChange = { viewModel.setStreakLength(it) }
+                        onValueChange = { viewModel.setStreakLength(it) },
+                        suffix = ""
                     )
                     LimitRow(
                         label = "Bonus",
@@ -330,7 +331,8 @@ private fun SettingsCard(
 private fun LimitRow(
     label: String,
     value: Int,
-    onValueChange: (Int) -> Unit
+    onValueChange: (Int) -> Unit,
+    suffix: String = "min"
 ) {
     var textValue by remember(value) { mutableStateOf(value.toString()) }
     var isEditing by remember { mutableStateOf(false) }
@@ -363,7 +365,7 @@ private fun LimitRow(
                 },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
-            suffix = { Text("min") }
+            suffix = if (suffix.isNotEmpty()) {{ Text(suffix) }} else null
         )
     }
 }
@@ -655,20 +657,27 @@ private fun AddScheduleDialog(
         text = {
             Column {
                 Text("Day:", fontSize = 14.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    dayNames.forEachIndexed { index, name ->
-                        val day = index + 1
-                        TextButton(
-                            onClick = { selectedDay = day },
-                            colors = if (selectedDay == day) {
-                                androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                                )
-                            } else {
-                                androidx.compose.material3.ButtonDefaults.textButtonColors()
-                            }
-                        ) {
-                            Text(name, fontSize = 11.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Column {
+                    // First row: Mon-Thu
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        dayNames.take(4).forEachIndexed { index, name ->
+                            val day = index + 1
+                            DayChip(name, selected = selectedDay == day) { selectedDay = day }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    // Second row: Fri-Sun
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        dayNames.drop(4).forEachIndexed { index, name ->
+                            val day = index + 5
+                            DayChip(name, selected = selectedDay == day) { selectedDay = day }
                         }
                     }
                 }
@@ -729,4 +738,23 @@ private fun AddScheduleDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun DayChip(name: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text = name,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
