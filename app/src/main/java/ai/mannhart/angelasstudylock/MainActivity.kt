@@ -58,7 +58,7 @@ enum class AppDestination(
     val icon: ImageVector,
 ) {
     STUDY("Study", Icons.AutoMirrored.Default.MenuBook),
-    ALBUMS("Albums", Icons.Default.FolderOpen),
+    QUESTIONS("Questions", Icons.Default.FolderOpen),
     LOCK("Lock", Icons.Default.Lock),
 }
 
@@ -113,7 +113,7 @@ fun MainNavigation() {
                         if (destination == currentDestination) {
                             when (destination) {
                                 AppDestination.LOCK -> lockViewModel.resetToHome()
-                                AppDestination.ALBUMS -> albumViewModel.clearSelection()
+                                AppDestination.QUESTIONS -> albumViewModel.clearSelection()
                                 else -> {}
                             }
                         }
@@ -129,7 +129,7 @@ fun MainNavigation() {
                     viewModel = studyViewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
-                AppDestination.ALBUMS -> AlbumsScreen(
+                AppDestination.QUESTIONS -> AlbumsScreen(
                     viewModel = albumViewModel,
                     modifier = Modifier.padding(innerPadding)
                 )
