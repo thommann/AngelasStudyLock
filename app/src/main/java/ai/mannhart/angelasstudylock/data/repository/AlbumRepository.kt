@@ -41,4 +41,6 @@ class AlbumRepository @Inject constructor(
         questionDao.deleteByAlbumId(id)
         albumDao.deleteById(id)
     }
+
+    suspend fun deleteAllAlbums() = albumDao.deleteAll()
 }

@@ -279,6 +279,7 @@ class SettingsViewModel @Inject constructor(
     fun deleteAllQuestions() {
         viewModelScope.launch {
             questionRepository.deleteAllQuestions()
+            albumRepository.deleteAllAlbums()
         }
     }
 
