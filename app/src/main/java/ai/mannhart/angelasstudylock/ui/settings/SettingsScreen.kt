@@ -84,7 +84,12 @@ fun SettingsScreen(
         QuestionImportScreen(
             onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
             onImportCsv = { viewModel.importQuestionsFromCsv(it) },
-            onBack = { viewModel.dismissQuestionImport() },
+            onImportApkg = { viewModel.importApkg(it) },
+            importMessage = uiState.importMessage,
+            onBack = {
+                viewModel.clearImportMessage()
+                viewModel.dismissQuestionImport()
+            },
             modifier = modifier
         )
         return
@@ -464,6 +469,8 @@ private fun AppPickerScreen(
 private fun QuestionImportScreen(
     onAddQuestion: (String, String, String) -> Unit,
     onImportCsv: (String) -> Unit,
+    onImportApkg: (Uri) -> Unit,
+    importMessage: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -471,7 +478,6 @@ private fun QuestionImportScreen(
     var questionText by remember { mutableStateOf("") }
     var answerText by remember { mutableStateOf("") }
     var topicTag by remember { mutableStateOf("") }
-    var importMessage by remember { mutableStateOf<String?>(null) }
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -483,11 +489,15 @@ private fun QuestionImportScreen(
                 val content = reader.readText()
                 reader.close()
                 onImportCsv(content)
-                importMessage = "Questions imported successfully"
-            } catch (e: Exception) {
-                importMessage = "Import failed: ${e.message}"
+            } catch (_: Exception) {
             }
         }
+    }
+
+    val apkgLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let { onImportApkg(it) }
     }
 
     Column(
@@ -574,11 +584,40 @@ private fun QuestionImportScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Choose CSV File")
                 }
-                importMessage?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Anki Import
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Import Anki Deck", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Import .apkg files exported from Anki",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { apkgLauncher.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.FileUpload, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Choose .apkg File")
                 }
             }
+        }
+
+        // Import result message
+        importMessage?.let {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

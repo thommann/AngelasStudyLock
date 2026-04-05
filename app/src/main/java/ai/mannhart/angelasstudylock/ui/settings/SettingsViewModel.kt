@@ -12,6 +12,8 @@ import ai.mannhart.angelasstudylock.data.model.BlockedApp
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.util.AnkiImporter
+import android.net.Uri
 import ai.mannhart.angelasstudylock.data.model.Quote
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
@@ -49,7 +51,8 @@ data class SettingsState(
     val showScheduleEditor: Boolean = false,
     val showQuoteEditor: Boolean = false,
     val installedApps: List<InstalledApp> = emptyList(),
-    val appSearchQuery: String = ""
+    val appSearchQuery: String = "",
+    val importMessage: String? = null
 )
 
 @HiltViewModel
@@ -230,6 +233,26 @@ class SettingsViewModel @Inject constructor(
                 )
             )
         }
+    }
+
+    fun importApkg(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val result = AnkiImporter.import(context, uri)
+                questionRepository.insertQuestions(result.questions)
+                _uiState.update {
+                    it.copy(importMessage = "Imported ${result.questions.size} questions from '${result.deckName}'")
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(importMessage = "Import failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun clearImportMessage() {
+        _uiState.update { it.copy(importMessage = null) }
     }
 
     fun importQuestionsFromCsv(csvContent: String) {
