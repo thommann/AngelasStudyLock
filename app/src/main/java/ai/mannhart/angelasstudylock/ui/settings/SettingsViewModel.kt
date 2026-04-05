@@ -299,7 +299,11 @@ class SettingsViewModel @Inject constructor(
             AppMonitorService.stop(context)
             database.clearAllTables()
             usageRepository.clearAll()
-            _uiState.value = SettingsUiState()
+            // Restart the app to reinitialize all ViewModels and re-seed data
+            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            context.startActivity(intent)
+            Runtime.getRuntime().exit(0)
         }
     }
 
