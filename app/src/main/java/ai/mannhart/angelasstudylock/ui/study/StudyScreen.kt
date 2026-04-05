@@ -225,7 +225,7 @@ fun StudyScreen(
                 }
             } else {
                 state.currentQuestion?.let { question ->
-                    // Album and status row
+                    // Album, topic, and status row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -240,12 +240,26 @@ fun StudyScreen(
                             ) {
                                 Text(
                                     text = albumName,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        if (question.topicTag.isNotBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Text(
+                                    text = question.topicTag,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
                         }
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -253,8 +267,8 @@ fun StudyScreen(
                         ) {
                             Text(
                                 text = question.studyStatus.displayName,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         }
