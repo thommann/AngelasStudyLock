@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.service
 
+import ai.mannhart.angelasstudylock.R
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -134,7 +135,7 @@ class AppMonitorService : Service() {
         val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
         val totalTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
-        val idleStats = "All apps today: ${totalTodayMs / 60_000}m / ${dailyLimit}m | This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m"
+        val idleStats = "Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m  \u2022  Hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m  \u2022  Earned: +${earnedMinutes}m"
 
         // No foreground app detected
         if (foregroundPkg == null) {
@@ -358,10 +359,12 @@ class AppMonitorService : Service() {
 
         return Notification.Builder(this, StudyLockApplication.MONITOR_CHANNEL_ID)
             .setContentTitle(title)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setStyle(Notification.BigTextStyle().bigText(body))
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
     }
 

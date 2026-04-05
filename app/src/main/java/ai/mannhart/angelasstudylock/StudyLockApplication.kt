@@ -39,7 +39,7 @@ class StudyLockApplication : Application(), Configuration.Provider {
         val channel = NotificationChannel(
             MONITOR_CHANNEL_ID,
             "App Monitor",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Shows app usage stats and blocking status"
             setShowBadge(false)
