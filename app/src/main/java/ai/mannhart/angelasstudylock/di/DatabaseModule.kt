@@ -113,12 +113,22 @@ object DatabaseModule {
                         Triple("Who painted the Mona Lisa?", "Leonardo da Vinci", "Art"),
                         Triple("What is the speed of light in km/s (approx)?", "300,000 km/s", "Physics"),
                     )
+                    // Create albums for each unique topic
+                    val albumIds = mutableMapOf<String, Long>()
+                    for (topic in questions.map { it.third }.distinct()) {
+                        val albumValues = ContentValues().apply {
+                            put("name", topic)
+                            put("createdAt", System.currentTimeMillis())
+                        }
+                        albumIds[topic] = db.insert("albums", SQLiteDatabase.CONFLICT_IGNORE, albumValues)
+                    }
                     val now = System.currentTimeMillis()
                     for ((q: String, a: String, t: String) in questions) {
                         val values = ContentValues().apply {
                             put("questionText", q)
                             put("answerText", a)
                             put("topicTag", t)
+                            put("albumId", albumIds[t])
                             put("albumBucket", "NEVER_ASKED")
                             put("correctCount", 0)
                             put("isFlagged", 0)
