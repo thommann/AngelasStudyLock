@@ -31,18 +31,26 @@ class BlockOverlayManager(private val context: Context) {
     )
 
     fun showBlockScreen(packageName: String, usedMinutes: Long, dailyLimitMinutes: Int, earnedMinutes: Int) {
-        if (overlayView != null && currentBlockedPackage == packageName) return
-        hideBlockScreen()
+        // If overlay is already showing for this package, just update the text
+        if (overlayView != null && currentBlockedPackage == packageName) {
+            updateOverlayText(usedMinutes, dailyLimitMinutes, earnedMinutes)
+            return
+        }
 
+        hideBlockScreen()
         currentBlockedPackage = packageName
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            // Do NOT set FLAG_NOT_FOCUSABLE — we want the overlay to consume all touches
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
             PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.CENTER
@@ -65,18 +73,14 @@ class BlockOverlayManager(private val context: Context) {
 
         overlayView?.apply {
             findViewById<TextView>(R.id.tv_app_name)?.text = appName
-            findViewById<TextView>(R.id.tv_usage_info)?.text =
-                "${usedMinutes}m used today (limit: ${dailyLimitMinutes}m)"
             findViewById<ImageView>(R.id.iv_app_icon)?.setImageDrawable(appIcon)
             findViewById<TextView>(R.id.tv_quote)?.text = quotes.random()
-            findViewById<TextView>(R.id.tv_earned_info)?.text = if (earnedMinutes > 0) {
-                "$earnedMinutes min earned"
-            } else {
-                "Answer questions to earn screen time"
-            }
+
+            updateOverlayText(usedMinutes, dailyLimitMinutes, earnedMinutes)
 
             findViewById<Button>(R.id.btn_close)?.setOnClickListener {
-                // Send user to home screen
+                // Dismiss overlay first, then send user home
+                hideBlockScreen()
                 val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_HOME)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -86,6 +90,18 @@ class BlockOverlayManager(private val context: Context) {
         }
 
         windowManager.addView(overlayView, params)
+    }
+
+    private fun updateOverlayText(usedMinutes: Long, dailyLimitMinutes: Int, earnedMinutes: Int) {
+        overlayView?.apply {
+            findViewById<TextView>(R.id.tv_usage_info)?.text =
+                "${usedMinutes}m used today (limit: ${dailyLimitMinutes}m)"
+            findViewById<TextView>(R.id.tv_earned_info)?.text = if (earnedMinutes > 0) {
+                "$earnedMinutes min earned"
+            } else {
+                "Answer questions to earn screen time"
+            }
+        }
     }
 
     fun hideBlockScreen() {

@@ -3,8 +3,10 @@ package ai.mannhart.angelasstudylock.service
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
@@ -37,6 +39,32 @@ class AppMonitorService : Service() {
     // only updates totalTimeInForeground when the app goes to background
     private var trackedPackage: String? = null
     private var trackedSinceMs: Long = 0L
+    private var screenOn: Boolean = true
+
+    // Pause session tracking when screen turns off
+    private var accumulatedBeforeScreenOff: Long = 0L
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOn = false
+                    // Save accumulated time so far
+                    if (trackedPackage != null && trackedSinceMs > 0) {
+                        accumulatedBeforeScreenOff += System.currentTimeMillis() - trackedSinceMs
+                        trackedSinceMs = 0L
+                    }
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOn = true
+                    // Resume tracking from now
+                    if (trackedPackage != null) {
+                        trackedSinceMs = System.currentTimeMillis()
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +74,12 @@ class AppMonitorService : Service() {
             .build()
         blockConfigRepository = BlockConfigRepository(db.blockConfigDao())
         usagePreferences = UsagePreferences(applicationContext.dataStore)
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        registerReceiver(screenReceiver, filter)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -63,11 +97,13 @@ class AppMonitorService : Service() {
         serviceScope.launch {
             while (true) {
                 try {
-                    checkForegroundApp()
+                    if (screenOn) {
+                        checkForegroundApp()
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error in monitoring loop", e)
                 }
-                val interval = getPollingInterval()
+                val interval = if (screenOn) 1000L else 5000L
                 delay(interval)
             }
         }
@@ -93,10 +129,13 @@ class AppMonitorService : Service() {
         // Track how long this blocked app has been in the foreground this session
         val now = System.currentTimeMillis()
         if (trackedPackage != foregroundPkg) {
+            // Switched to a different blocked app — reset
             trackedPackage = foregroundPkg
             trackedSinceMs = now
+            accumulatedBeforeScreenOff = 0L
         }
-        val activeSessionMs = now - trackedSinceMs
+        val activeSessionMs = accumulatedBeforeScreenOff +
+            if (trackedSinceMs > 0) now - trackedSinceMs else 0L
 
         // Check if in a schedule block window
         val inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow()
@@ -139,11 +178,7 @@ class AppMonitorService : Service() {
     private fun resetTracking() {
         trackedPackage = null
         trackedSinceMs = 0L
-    }
-
-    private fun getPollingInterval(): Long {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        return if (pm.isInteractive) 1000L else 5000L
+        accumulatedBeforeScreenOff = 0L
     }
 
     private fun buildNotification(): Notification {
@@ -168,6 +203,9 @@ class AppMonitorService : Service() {
     override fun onDestroy() {
         isMonitoring = false
         overlayManager?.hideBlockScreen()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
         serviceScope.cancel()
         super.onDestroy()
     }
