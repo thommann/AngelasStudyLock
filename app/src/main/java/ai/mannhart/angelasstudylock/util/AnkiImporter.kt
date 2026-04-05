@@ -3,7 +3,6 @@ package ai.mannhart.angelasstudylock.util
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
-import android.text.Html
 import android.util.Log
 import ai.mannhart.angelasstudylock.data.model.Question
 import org.json.JSONObject
@@ -20,6 +19,13 @@ object AnkiImporter {
 
     private const val TAG = "AnkiImporter"
     private const val FIELD_SEPARATOR = "\u001f" // ASCII 31
+    const val MEDIA_DIR = "anki_media"
+
+    fun getMediaDir(context: Context): File {
+        val dir = File(context.filesDir, MEDIA_DIR)
+        dir.mkdirs()
+        return dir
+    }
 
     fun import(context: Context, uri: Uri): AnkiImportResult {
         val tempDir = File(context.cacheDir, "anki_import_${System.currentTimeMillis()}")
@@ -29,14 +35,17 @@ object AnkiImporter {
             // 1. Unzip .apkg
             extractZip(context, uri, tempDir)
 
-            // 2. Find the SQLite database
+            // 2. Extract media files to persistent storage
+            extractMedia(tempDir, getMediaDir(context))
+
+            // 3. Find the SQLite database
             val dbFile = findDatabaseFile(tempDir)
                 ?: throw IllegalArgumentException("No Anki database found in .apkg file")
 
-            // 3. Open and parse
+            // 4. Open and parse
             val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
             try {
-                return parseDatabase(db)
+                return parseDatabase(db, context)
             } finally {
                 db.close()
             }
@@ -64,21 +73,41 @@ object AnkiImporter {
         }
     }
 
+    private fun extractMedia(tempDir: File, mediaDir: File) {
+        // Read the media mapping JSON: {"0": "image.png", "1": "audio.mp3"}
+        val mediaFile = File(tempDir, "media")
+        if (!mediaFile.exists()) return
+
+        val mapping = try {
+            JSONObject(mediaFile.readText())
+        } catch (_: Exception) {
+            return
+        }
+
+        for (key in mapping.keys()) {
+            val originalName = mapping.getString(key)
+            val sourceFile = File(tempDir, key)
+            if (sourceFile.exists()) {
+                val destFile = File(mediaDir, originalName)
+                sourceFile.copyTo(destFile, overwrite = true)
+            }
+        }
+
+        Log.d(TAG, "Extracted ${mapping.length()} media files")
+    }
+
     private fun findDatabaseFile(dir: File): File? {
-        // Try known names in order of preference
         val candidates = listOf("collection.anki21", "collection.anki2", "collection.anki21b")
         for (name in candidates) {
             val f = File(dir, name)
             if (f.exists()) return f
         }
-        // Fallback: look for any .anki2/.anki21 file
         return dir.listFiles()?.firstOrNull {
             it.name.endsWith(".anki2") || it.name.endsWith(".anki21")
         }
     }
 
-    private fun parseDatabase(db: SQLiteDatabase): AnkiImportResult {
-        // Read models and decks from col table
+    private fun parseDatabase(db: SQLiteDatabase, context: Context): AnkiImportResult {
         val colCursor = db.rawQuery("SELECT models, decks FROM col LIMIT 1", null)
         if (!colCursor.moveToFirst()) {
             colCursor.close()
@@ -89,7 +118,6 @@ object AnkiImporter {
         val decksJson = JSONObject(colCursor.getString(1))
         colCursor.close()
 
-        // Build model info map: modelId -> (fieldNames, isCloze)
         data class ModelInfo(val fieldNames: List<String>, val isCloze: Boolean)
         val models = mutableMapOf<String, ModelInfo>()
         for (key in modelsJson.keys()) {
@@ -102,7 +130,6 @@ object AnkiImporter {
             models[key] = ModelInfo(fieldNames, isCloze)
         }
 
-        // Get primary deck name for the topic tag
         val deckName = decksJson.keys().asSequence()
             .map { decksJson.getJSONObject(it) }
             .filter { it.optString("name") != "Default" }
@@ -112,7 +139,10 @@ object AnkiImporter {
                 .firstOrNull()
             ?: "Anki Import"
 
-        // Read notes
+        // Resolve media paths: replace src="filename" with src="file:///data/.../filename"
+        val mediaDir = getMediaDir(context)
+        val mediaPath = mediaDir.absolutePath
+
         val questions = mutableListOf<Question>()
         val notesCursor = db.rawQuery("SELECT mid, flds, tags FROM notes", null)
 
@@ -122,17 +152,15 @@ object AnkiImporter {
             val tags = notesCursor.getString(2).trim()
 
             val modelInfo = models[modelId] ?: continue
-            val fields = fieldsRaw.split(FIELD_SEPARATOR)
+            val fields = fieldsRaw.split(FIELD_SEPARATOR).map { resolveMediaPaths(it, mediaPath) }
 
             if (modelInfo.isCloze) {
-                // Handle cloze deletions
                 val clozeQuestions = parseCloze(fields, tags, deckName)
                 questions.addAll(clozeQuestions)
             } else {
-                // Basic: field[0] = question, field[1] = answer
                 if (fields.size >= 2) {
-                    val questionText = stripHtml(fields[0])
-                    val answerText = stripHtml(fields[1])
+                    val questionText = fields[0].trim()
+                    val answerText = fields[1].trim()
                     if (questionText.isNotBlank() && answerText.isNotBlank()) {
                         questions.add(
                             Question(
@@ -151,25 +179,31 @@ object AnkiImporter {
         return AnkiImportResult(questions, deckName)
     }
 
+    private fun resolveMediaPaths(html: String, mediaPath: String): String {
+        // Replace <img src="filename"> with <img src="file:///path/filename">
+        return html
+            .replace(Regex("""<img\s+src="(?!file://|http)([^"]+)"""")) {
+                """<img src="file://$mediaPath/${it.groupValues[1]}""""
+            }
+            // Also handle [sound:filename.mp3] by removing them (no audio support)
+            .replace(Regex("""\[sound:[^\]]+\]"""), "")
+    }
+
     private fun parseCloze(fields: List<String>, tags: String, deckName: String): List<Question> {
         if (fields.isEmpty()) return emptyList()
         val text = fields[0]
-        val extra = if (fields.size > 1) stripHtml(fields[1]) else ""
+        val extra = if (fields.size > 1) fields[1].trim() else ""
         val questions = mutableListOf<Question>()
 
-        // Find all {{c1::answer::hint}} or {{c1::answer}} patterns
         val clozePattern = Regex("""\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}""")
         val matches = clozePattern.findAll(text).toList()
-
         if (matches.isEmpty()) return emptyList()
 
-        // Group by cloze number
         val clozeNumbers = matches.map { it.groupValues[1].toInt() }.distinct()
 
         for (num in clozeNumbers) {
-            // Build question: replace this cloze with [...] or [hint], keep others revealed
             var questionText = text
-            var answerParts = mutableListOf<String>()
+            val answerParts = mutableListOf<String>()
 
             for (match in matches) {
                 val cNum = match.groupValues[1].toInt()
@@ -177,39 +211,28 @@ object AnkiImporter {
                 val hint = match.groupValues[3]
 
                 if (cNum == num) {
-                    val placeholder = if (hint.isNotBlank()) "[$hint]" else "[...]"
+                    val placeholder = if (hint.isNotBlank()) "<b>[$hint]</b>" else "<b>[...]</b>"
                     questionText = questionText.replace(match.value, placeholder)
                     answerParts.add(answer)
                 } else {
-                    // Reveal other clozes
                     questionText = questionText.replace(match.value, answer)
                 }
             }
 
-            val q = stripHtml(questionText)
             val a = answerParts.joinToString(", ").let {
-                if (extra.isNotBlank()) "$it\n$extra" else it
+                if (extra.isNotBlank()) "$it<br>$extra" else it
             }
 
-            if (q.isNotBlank() && a.isNotBlank()) {
+            if (questionText.isNotBlank() && a.isNotBlank()) {
                 questions.add(
                     Question(
-                        questionText = q,
-                        answerText = a,
+                        questionText = questionText.trim(),
+                        answerText = a.trim(),
                         topicTag = if (tags.isNotBlank()) "$deckName / $tags" else deckName
                     )
                 )
             }
         }
-
         return questions
-    }
-
-    @Suppress("DEPRECATION")
-    private fun stripHtml(html: String): String {
-        if (!html.contains('<')) return html.trim()
-        return Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT)
-            .toString()
-            .trim()
     }
 }

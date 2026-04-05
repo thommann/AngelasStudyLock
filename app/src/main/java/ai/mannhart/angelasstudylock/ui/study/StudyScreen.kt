@@ -178,11 +178,9 @@ fun StudyScreen(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = question.questionText,
+                            HtmlText(
+                                html = question.questionText,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
@@ -196,12 +194,10 @@ fun StudyScreen(
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text(
-                                            text = question.answerText,
+                                        HtmlText(
+                                            html = question.answerText,
                                             modifier = Modifier.padding(16.dp),
                                             fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = TextAlign.Center,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
