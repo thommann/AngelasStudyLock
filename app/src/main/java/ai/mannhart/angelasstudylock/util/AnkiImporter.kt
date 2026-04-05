@@ -11,8 +11,8 @@ import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 data class AnkiImportResult(
-    val questions: List<Question>,
-    val deckName: String
+    val questionsByDeck: Map<String, List<Question>>,
+    val totalCount: Int
 )
 
 object AnkiImporter {
@@ -32,17 +32,12 @@ object AnkiImporter {
         tempDir.mkdirs()
 
         try {
-            // 1. Unzip .apkg
             extractZip(context, uri, tempDir)
-
-            // 2. Extract media files to persistent storage
             extractMedia(tempDir, getMediaDir(context))
 
-            // 3. Find the SQLite database
             val dbFile = findDatabaseFile(tempDir)
                 ?: throw IllegalArgumentException("No Anki database found in .apkg file")
 
-            // 4. Open and parse
             val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
             try {
                 return parseDatabase(db, context)
@@ -74,7 +69,6 @@ object AnkiImporter {
     }
 
     private fun extractMedia(tempDir: File, mediaDir: File) {
-        // Read the media mapping JSON: {"0": "image.png", "1": "audio.mp3"}
         val mediaFile = File(tempDir, "media")
         if (!mediaFile.exists()) return
 
@@ -118,6 +112,37 @@ object AnkiImporter {
         val decksJson = JSONObject(colCursor.getString(1))
         colCursor.close()
 
+        // Build deck ID → name map
+        val deckNames = mutableMapOf<String, String>()
+        for (key in decksJson.keys()) {
+            val deck = decksJson.getJSONObject(key)
+            deckNames[key] = deck.optString("name", "Anki Import")
+        }
+
+        // Build note ID → deck name map via the cards table
+        // Each card has nid (note ID) and did (deck ID)
+        val noteDeckMap = mutableMapOf<Long, String>()
+        try {
+            val cardsCursor = db.rawQuery("SELECT nid, did FROM cards", null)
+            while (cardsCursor.moveToNext()) {
+                val nid = cardsCursor.getLong(0)
+                val did = cardsCursor.getString(1)
+                // Use first card's deck for each note (a note can have multiple cards)
+                if (nid !in noteDeckMap) {
+                    noteDeckMap[nid] = deckNames[did] ?: "Anki Import"
+                }
+            }
+            cardsCursor.close()
+        } catch (_: Exception) {
+            // cards table might not exist in some exports; fall back below
+        }
+
+        // Fallback deck name if cards table was empty/missing
+        val fallbackDeck = deckNames.values
+            .firstOrNull { it != "Default" }
+            ?: deckNames.values.firstOrNull()
+            ?: "Anki Import"
+
         data class ModelInfo(val fieldNames: List<String>, val isCloze: Boolean)
         val models = mutableMapOf<String, ModelInfo>()
         for (key in modelsJson.keys()) {
@@ -130,63 +155,56 @@ object AnkiImporter {
             models[key] = ModelInfo(fieldNames, isCloze)
         }
 
-        val deckName = decksJson.keys().asSequence()
-            .map { decksJson.getJSONObject(it) }
-            .filter { it.optString("name") != "Default" }
-            .firstOrNull()?.optString("name")
-            ?: decksJson.keys().asSequence()
-                .map { decksJson.getJSONObject(it).optString("name") }
-                .firstOrNull()
-            ?: "Anki Import"
-
-        // Resolve media paths: replace src="filename" with src="file:///data/.../filename"
         val mediaDir = getMediaDir(context)
         val mediaPath = mediaDir.absolutePath
 
-        val questions = mutableListOf<Question>()
-        val notesCursor = db.rawQuery("SELECT mid, flds, tags FROM notes", null)
+        val questionsByDeck = mutableMapOf<String, MutableList<Question>>()
+        val notesCursor = db.rawQuery("SELECT id, mid, flds, tags FROM notes", null)
 
         while (notesCursor.moveToNext()) {
-            val modelId = notesCursor.getString(0)
-            val fieldsRaw = notesCursor.getString(1)
-            val tags = notesCursor.getString(2).trim()
+            val noteId = notesCursor.getLong(0)
+            val modelId = notesCursor.getString(1)
+            val fieldsRaw = notesCursor.getString(2)
+            val tags = notesCursor.getString(3).trim()
 
             val modelInfo = models[modelId] ?: continue
             val fields = fieldsRaw.split(FIELD_SEPARATOR).map { resolveMediaPaths(it, mediaPath) }
+            val deckName = noteDeckMap[noteId] ?: fallbackDeck
 
-            if (modelInfo.isCloze) {
-                val clozeQuestions = parseCloze(fields, tags, deckName)
-                questions.addAll(clozeQuestions)
+            val newQuestions = if (modelInfo.isCloze) {
+                parseCloze(fields, tags, deckName)
             } else {
                 if (fields.size >= 2) {
                     val questionText = fields[0].trim()
                     val answerText = fields[1].trim()
                     if (questionText.isNotBlank() && answerText.isNotBlank()) {
-                        questions.add(
+                        listOf(
                             Question(
                                 questionText = questionText,
                                 answerText = answerText,
-                                topicTag = if (tags.isNotBlank()) "$deckName / $tags" else deckName
+                                topicTag = tags
                             )
                         )
-                    }
-                }
+                    } else emptyList()
+                } else emptyList()
+            }
+
+            if (newQuestions.isNotEmpty()) {
+                questionsByDeck.getOrPut(deckName) { mutableListOf() }.addAll(newQuestions)
             }
         }
         notesCursor.close()
 
-        Log.d(TAG, "Imported ${questions.size} questions from '$deckName'")
-        return AnkiImportResult(questions, deckName)
+        val total = questionsByDeck.values.sumOf { it.size }
+        Log.d(TAG, "Imported $total questions across ${questionsByDeck.size} decks: ${questionsByDeck.keys}")
+        return AnkiImportResult(questionsByDeck, total)
     }
 
     private fun resolveMediaPaths(html: String, mediaPath: String): String {
-        // Replace <img src="filename"> with <img src="file:///path/filename">
-        // Handles quotes (single/double), extra attributes before src, and whitespace
         return html
             .replace(Regex("""<img\s+([^>]*?)src=["'](?!file://|https?://)([^"']+)["']""")) {
                 """<img ${it.groupValues[1]}src="file://$mediaPath/${it.groupValues[2]}""""
             }
-            // Also handle [sound:filename.mp3] by removing them (no audio support)
             .replace(Regex("""\[sound:[^\]]+\]"""), "")
     }
 
@@ -229,7 +247,7 @@ object AnkiImporter {
                     Question(
                         questionText = questionText.trim(),
                         answerText = a.trim(),
-                        topicTag = if (tags.isNotBlank()) "$deckName / $tags" else deckName
+                        topicTag = tags
                     )
                 )
             }

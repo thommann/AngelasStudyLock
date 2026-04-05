@@ -1,6 +1,7 @@
 package ai.mannhart.angelasstudylock.ui.study
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -106,7 +107,53 @@ fun StudyScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // Album filter
+            if (state.albums.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = { viewModel.selectAlbum(null) },
+                        color = if (state.selectedAlbum == null) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = "All",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 13.sp,
+                            fontWeight = if (state.selectedAlbum == null) FontWeight.Bold else FontWeight.Normal,
+                            color = if (state.selectedAlbum == null) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    state.albums.forEach { album ->
+                        val isSelected = state.selectedAlbum?.id == album.id
+                        val label = album.name.split("::").last().trim()
+                        Surface(
+                            onClick = { viewModel.selectAlbum(album) },
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             if (state.isLoading) {
                 Box(
@@ -143,7 +190,7 @@ fun StudyScreen(
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
-                            text = question.albumBucket.displayName,
+                            text = question.studyStatus.displayName,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer

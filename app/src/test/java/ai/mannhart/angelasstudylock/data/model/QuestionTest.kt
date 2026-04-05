@@ -9,9 +9,9 @@ import org.junit.Test
 class QuestionTest {
 
     @Test
-    fun `default question has NEVER_ASKED bucket`() {
+    fun `default question has NEVER_ASKED status`() {
         val q = Question(questionText = "What?", answerText = "That")
-        assertEquals(AlbumBucket.NEVER_ASKED, q.albumBucket)
+        assertEquals(StudyStatus.NEVER_ASKED, q.studyStatus)
     }
 
     @Test
@@ -19,7 +19,7 @@ class QuestionTest {
         val q = Question(questionText = "What?", answerText = "That")
         assertFalse(q.isFlagged)
         assertNull(q.flagReason)
-        assertNull(q.previousAlbum)
+        assertNull(q.previousStatus)
     }
 
     @Test
@@ -29,73 +29,73 @@ class QuestionTest {
     }
 
     @Test
-    fun `flagging preserves previous album`() {
+    fun `flagging preserves previous status`() {
         val q = Question(
             questionText = "What?",
             answerText = "That",
-            albumBucket = AlbumBucket.CORRECT_2
+            studyStatus = StudyStatus.CORRECT_ONCE
         )
         val flagged = q.copy(
             isFlagged = true,
             flagReason = "Duplicate",
-            previousAlbum = q.albumBucket,
-            albumBucket = AlbumBucket.FLAGGED
+            previousStatus = q.studyStatus,
+            studyStatus = StudyStatus.FLAGGED
         )
         assertTrue(flagged.isFlagged)
-        assertEquals(AlbumBucket.FLAGGED, flagged.albumBucket)
-        assertEquals(AlbumBucket.CORRECT_2, flagged.previousAlbum)
+        assertEquals(StudyStatus.FLAGGED, flagged.studyStatus)
+        assertEquals(StudyStatus.CORRECT_ONCE, flagged.previousStatus)
     }
 
     @Test
-    fun `unflagging restores previous album`() {
+    fun `unflagging restores previous status`() {
         val flagged = Question(
             questionText = "What?",
             answerText = "That",
-            albumBucket = AlbumBucket.FLAGGED,
+            studyStatus = StudyStatus.FLAGGED,
             isFlagged = true,
             flagReason = "Duplicate",
-            previousAlbum = AlbumBucket.CORRECT_1
+            previousStatus = StudyStatus.CORRECT_ONCE
         )
         val restored = flagged.copy(
             isFlagged = false,
             flagReason = null,
-            albumBucket = flagged.previousAlbum ?: AlbumBucket.NEVER_ASKED,
-            previousAlbum = null
+            studyStatus = flagged.previousStatus ?: StudyStatus.NEVER_ASKED,
+            previousStatus = null
         )
         assertFalse(restored.isFlagged)
-        assertEquals(AlbumBucket.CORRECT_1, restored.albumBucket)
-        assertNull(restored.previousAlbum)
+        assertEquals(StudyStatus.CORRECT_ONCE, restored.studyStatus)
+        assertNull(restored.previousStatus)
     }
 
     @Test
-    fun `unflagging with null previousAlbum defaults to NEVER_ASKED`() {
+    fun `unflagging with null previousStatus defaults to NEVER_ASKED`() {
         val flagged = Question(
             questionText = "What?",
             answerText = "That",
-            albumBucket = AlbumBucket.FLAGGED,
+            studyStatus = StudyStatus.FLAGGED,
             isFlagged = true,
-            previousAlbum = null
+            previousStatus = null
         )
         val restored = flagged.copy(
             isFlagged = false,
-            albumBucket = flagged.previousAlbum ?: AlbumBucket.NEVER_ASKED
+            studyStatus = flagged.previousStatus ?: StudyStatus.NEVER_ASKED
         )
-        assertEquals(AlbumBucket.NEVER_ASKED, restored.albumBucket)
+        assertEquals(StudyStatus.NEVER_ASKED, restored.studyStatus)
     }
 
     @Test
-    fun `marking correct increments count and advances bucket`() {
+    fun `marking correct increments count and advances status`() {
         val q = Question(
             questionText = "What?",
             answerText = "That",
-            albumBucket = AlbumBucket.NEVER_ASKED,
+            studyStatus = StudyStatus.NEVER_ASKED,
             correctCount = 0
         )
         val updated = q.copy(
-            albumBucket = q.albumBucket.nextOnCorrect(),
+            studyStatus = q.studyStatus.nextOnCorrect(),
             correctCount = q.correctCount + 1
         )
-        assertEquals(AlbumBucket.CORRECT_1, updated.albumBucket)
+        assertEquals(StudyStatus.CORRECT_ONCE, updated.studyStatus)
         assertEquals(1, updated.correctCount)
     }
 
@@ -104,14 +104,14 @@ class QuestionTest {
         val q = Question(
             questionText = "What?",
             answerText = "That",
-            albumBucket = AlbumBucket.CORRECT_2,
+            studyStatus = StudyStatus.MASTERED,
             correctCount = 5
         )
         val updated = q.copy(
-            albumBucket = AlbumBucket.onWrong(),
+            studyStatus = StudyStatus.onWrong(),
             correctCount = 0
         )
-        assertEquals(AlbumBucket.WRONG, updated.albumBucket)
+        assertEquals(StudyStatus.WRONG, updated.studyStatus)
         assertEquals(0, updated.correctCount)
     }
 }

@@ -15,6 +15,7 @@ import ai.mannhart.angelasstudylock.data.model.Question
 import ai.mannhart.angelasstudylock.util.AnkiImporter
 import android.net.Uri
 import ai.mannhart.angelasstudylock.data.model.Quote
+import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
@@ -53,7 +54,8 @@ data class SettingsState(
     val installedApps: List<InstalledApp> = emptyList(),
     val appSearchQuery: String = "",
     val isImporting: Boolean = false,
-    val importMessage: String? = null
+    val importMessage: String? = null,
+    val showDeleteAllDialog: Boolean = false
 )
 
 @HiltViewModel
@@ -62,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val blockConfigRepository: BlockConfigRepository,
     private val usageRepository: UsageRepository,
     private val questionRepository: QuestionRepository,
+    private val albumRepository: AlbumRepository,
     private val quoteDao: QuoteDao
 ) : ViewModel() {
 
@@ -241,9 +244,14 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(isImporting = true, importMessage = null) }
             try {
                 val result = AnkiImporter.import(context, uri)
-                questionRepository.insertQuestions(result.questions)
+                for ((deckName, questions) in result.questionsByDeck) {
+                    val albumId = albumRepository.getOrCreateAlbum(deckName)
+                    val mapped = questions.map { it.copy(albumId = albumId) }
+                    questionRepository.insertQuestions(mapped)
+                }
+                val deckNames = result.questionsByDeck.keys.joinToString(", ") { "'$it'" }
                 _uiState.update {
-                    it.copy(isImporting = false, importMessage = "Imported ${result.questions.size} questions from '${result.deckName}'")
+                    it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames")
                 }
             } catch (e: Exception) {
                 _uiState.update {
@@ -257,41 +265,18 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(importMessage = null) }
     }
 
-    fun importQuestionsFromCsv(csvContent: String) {
-        viewModelScope.launch {
-            val questions = csvContent.lines()
-                .drop(1) // skip header
-                .filter { it.isNotBlank() }
-                .mapNotNull { line ->
-                    val parts = parseCsvLine(line)
-                    if (parts.size >= 2) {
-                        Question(
-                            questionText = parts[0],
-                            answerText = parts[1],
-                            topicTag = parts.getOrElse(2) { "" }
-                        )
-                    } else null
-                }
-            questionRepository.insertQuestions(questions)
-        }
+    fun showDeleteAllDialog() {
+        _uiState.update { it.copy(showDeleteAllDialog = true) }
     }
 
-    private fun parseCsvLine(line: String): List<String> {
-        val result = mutableListOf<String>()
-        var current = StringBuilder()
-        var inQuotes = false
-        for (c in line) {
-            when {
-                c == '"' -> inQuotes = !inQuotes
-                c == ',' && !inQuotes -> {
-                    result.add(current.toString().trim())
-                    current = StringBuilder()
-                }
-                else -> current.append(c)
-            }
+    fun dismissDeleteAllDialog() {
+        _uiState.update { it.copy(showDeleteAllDialog = false) }
+    }
+
+    fun deleteAllQuestions() {
+        viewModelScope.launch {
+            questionRepository.deleteAllQuestions()
         }
-        result.add(current.toString().trim())
-        return result
     }
 
     fun showScheduleEditor() {

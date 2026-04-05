@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import ai.mannhart.angelasstudylock.data.datastore.dataStore
 import androidx.room.migration.Migration
+import ai.mannhart.angelasstudylock.data.db.AlbumDao
 import ai.mannhart.angelasstudylock.data.db.AppDatabase
 import ai.mannhart.angelasstudylock.data.db.BlockConfigDao
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
@@ -40,11 +41,23 @@ object DatabaseModule {
             }
         }
 
+        val migration2to3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("ALTER TABLE questions ADD COLUMN albumId INTEGER DEFAULT NULL")
+                // Migrate old study status values to new names
+                db.execSQL("UPDATE questions SET albumBucket = 'CORRECT_ONCE' WHERE albumBucket = 'CORRECT_1'")
+                db.execSQL("UPDATE questions SET albumBucket = 'MASTERED' WHERE albumBucket IN ('CORRECT_2', 'CORRECT_3_PLUS')")
+                db.execSQL("UPDATE questions SET previousAlbum = 'CORRECT_ONCE' WHERE previousAlbum = 'CORRECT_1'")
+                db.execSQL("UPDATE questions SET previousAlbum = 'MASTERED' WHERE previousAlbum IN ('CORRECT_2', 'CORRECT_3_PLUS')")
+            }
+        }
+
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "studylock.db"
-        ).addMigrations(migration1to2)
+        ).addMigrations(migration1to2, migration2to3)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
@@ -126,6 +139,9 @@ object DatabaseModule {
 
     @Provides
     fun provideQuoteDao(database: AppDatabase): QuoteDao = database.quoteDao()
+
+    @Provides
+    fun provideAlbumDao(database: AppDatabase): AlbumDao = database.albumDao()
 
     @Provides
     @Singleton

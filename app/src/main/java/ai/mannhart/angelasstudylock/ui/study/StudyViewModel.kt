@@ -3,7 +3,9 @@ package ai.mannhart.angelasstudylock.ui.study
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
@@ -32,13 +34,16 @@ data class StudyState(
     val usedTodayMinutes: Long = 0,
     val usedThisHourMinutes: Long = 0,
     val dailyLimit: Int = 30,
-    val hourlyLimit: Int = 15
+    val hourlyLimit: Int = 15,
+    val albums: List<Album> = emptyList(),
+    val selectedAlbum: Album? = null
 )
 
 @HiltViewModel
 class StudyViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val questionRepository: QuestionRepository,
+    private val albumRepository: AlbumRepository,
     private val usageRepository: UsageRepository,
     private val blockConfigRepository: BlockConfigRepository
 ) : ViewModel() {
@@ -49,6 +54,20 @@ class StudyViewModel @Inject constructor(
     init {
         loadInitialState()
         startUsageStatsRefresh()
+        loadAlbums()
+    }
+
+    private fun loadAlbums() {
+        viewModelScope.launch {
+            albumRepository.getAllAlbums().collect { albums ->
+                _state.update { it.copy(albums = albums) }
+            }
+        }
+    }
+
+    fun selectAlbum(album: Album?) {
+        _state.update { it.copy(selectedAlbum = album) }
+        viewModelScope.launch { loadNextQuestion() }
     }
 
     private fun loadInitialState() {
@@ -65,7 +84,7 @@ class StudyViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 refreshUsageStats()
-                delay(10_000) // refresh every 10 seconds
+                delay(10_000)
             }
         }
     }
@@ -90,7 +109,12 @@ class StudyViewModel @Inject constructor(
 
     private suspend fun loadNextQuestion() {
         _state.update { it.copy(isLoading = true) }
-        val question = questionRepository.getNextQuestion()
+        val album = _state.value.selectedAlbum
+        val question = if (album != null) {
+            questionRepository.getNextQuestionForAlbumTree(album.id, album.name)
+        } else {
+            questionRepository.getNextQuestion()
+        }
         _state.update {
             it.copy(
                 currentQuestion = question,

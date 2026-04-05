@@ -1,8 +1,8 @@
 package ai.mannhart.angelasstudylock.data.repository
 
-import ai.mannhart.angelasstudylock.data.db.BucketCount
+import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
-import ai.mannhart.angelasstudylock.data.model.AlbumBucket
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -33,7 +33,7 @@ class QuestionRepositoryTest {
 
     @Test
     fun `getNextQuestion returns question when questions exist`() = runBlocking {
-        fakeDao.questionsInBuckets[AlbumBucket.NEVER_ASKED] = mutableListOf(
+        fakeDao.questionsInStatuses[StudyStatus.NEVER_ASKED] = mutableListOf(
             Question(id = 1, questionText = "Q1", answerText = "A1")
         )
         val result = repo.getNextQuestion()
@@ -42,146 +42,143 @@ class QuestionRepositoryTest {
     }
 
     @Test
-    fun `getNextQuestion finds questions across buckets`() = runBlocking {
-        // Only put questions in CORRECT_3_PLUS (lowest priority)
-        fakeDao.questionsInBuckets[AlbumBucket.CORRECT_3_PLUS] = mutableListOf(
-            Question(id = 1, questionText = "Q1", answerText = "A1", albumBucket = AlbumBucket.CORRECT_3_PLUS)
+    fun `getNextQuestion finds questions across statuses`() = runBlocking {
+        fakeDao.questionsInStatuses[StudyStatus.MASTERED] = mutableListOf(
+            Question(id = 1, questionText = "Q1", answerText = "A1", studyStatus = StudyStatus.MASTERED)
         )
-        // Fallback should find it even if initial random roll targets an empty bucket
         val result = repo.getNextQuestion()
         assertNotNull(result)
     }
 
     @Test
-    fun `markCorrect advances bucket from NEVER_ASKED to CORRECT_1`() = runBlocking {
-        val q = Question(id = 1, questionText = "Q1", answerText = "A1", albumBucket = AlbumBucket.NEVER_ASKED)
+    fun `markCorrect advances status from NEVER_ASKED to CORRECT_ONCE`() = runBlocking {
+        val q = Question(id = 1, questionText = "Q1", answerText = "A1", studyStatus = StudyStatus.NEVER_ASKED)
         repo.markCorrect(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.CORRECT_1, updated.albumBucket)
+        assertEquals(StudyStatus.CORRECT_ONCE, updated.studyStatus)
         assertEquals(1, updated.correctCount)
         assertNotNull(updated.lastAnsweredAt)
     }
 
     @Test
-    fun `markCorrect advances bucket from CORRECT_1 to CORRECT_2`() = runBlocking {
+    fun `markCorrect advances status from CORRECT_ONCE to MASTERED`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.CORRECT_1, correctCount = 1)
+            studyStatus = StudyStatus.CORRECT_ONCE, correctCount = 1)
         repo.markCorrect(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.CORRECT_2, updated.albumBucket)
+        assertEquals(StudyStatus.MASTERED, updated.studyStatus)
         assertEquals(2, updated.correctCount)
     }
 
     @Test
-    fun `markCorrect keeps CORRECT_3_PLUS at CORRECT_3_PLUS`() = runBlocking {
+    fun `markCorrect keeps MASTERED at MASTERED`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.CORRECT_3_PLUS, correctCount = 5)
+            studyStatus = StudyStatus.MASTERED, correctCount = 5)
         repo.markCorrect(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.CORRECT_3_PLUS, updated.albumBucket)
+        assertEquals(StudyStatus.MASTERED, updated.studyStatus)
         assertEquals(6, updated.correctCount)
     }
 
     @Test
-    fun `markWrong moves any bucket to WRONG and resets count`() = runBlocking {
+    fun `markWrong moves any status to WRONG and resets count`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.CORRECT_2, correctCount = 3)
+            studyStatus = StudyStatus.MASTERED, correctCount = 3)
         repo.markWrong(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.WRONG, updated.albumBucket)
+        assertEquals(StudyStatus.WRONG, updated.studyStatus)
         assertEquals(0, updated.correctCount)
         assertNotNull(updated.lastAnsweredAt)
     }
 
     @Test
-    fun `flagQuestion sets flagged state and preserves previous album`() = runBlocking {
+    fun `flagQuestion sets flagged state and preserves previous status`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.CORRECT_2)
+            studyStatus = StudyStatus.CORRECT_ONCE)
         repo.flagQuestion(q, "Duplicate")
 
         val updated = fakeDao.lastUpdatedQuestion!!
         assertTrue(updated.isFlagged)
         assertEquals("Duplicate", updated.flagReason)
-        assertEquals(AlbumBucket.FLAGGED, updated.albumBucket)
-        assertEquals(AlbumBucket.CORRECT_2, updated.previousAlbum)
+        assertEquals(StudyStatus.FLAGGED, updated.studyStatus)
+        assertEquals(StudyStatus.CORRECT_ONCE, updated.previousStatus)
     }
 
     @Test
-    fun `unflagQuestion restores previous album`() = runBlocking {
+    fun `unflagQuestion restores previous status`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.FLAGGED, isFlagged = true,
-            flagReason = "Mistake", previousAlbum = AlbumBucket.CORRECT_1)
+            studyStatus = StudyStatus.FLAGGED, isFlagged = true,
+            flagReason = "Mistake", previousStatus = StudyStatus.CORRECT_ONCE)
         repo.unflagQuestion(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
         assertEquals(false, updated.isFlagged)
         assertNull(updated.flagReason)
-        assertEquals(AlbumBucket.CORRECT_1, updated.albumBucket)
-        assertNull(updated.previousAlbum)
+        assertEquals(StudyStatus.CORRECT_ONCE, updated.studyStatus)
+        assertNull(updated.previousStatus)
     }
 
     @Test
-    fun `unflagQuestion defaults to NEVER_ASKED when previousAlbum is null`() = runBlocking {
+    fun `unflagQuestion defaults to NEVER_ASKED when previousStatus is null`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.FLAGGED, isFlagged = true,
-            previousAlbum = null)
+            studyStatus = StudyStatus.FLAGGED, isFlagged = true,
+            previousStatus = null)
         repo.unflagQuestion(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.NEVER_ASKED, updated.albumBucket)
+        assertEquals(StudyStatus.NEVER_ASKED, updated.studyStatus)
     }
 
     @Test
-    fun `markCorrect on WRONG goes to CORRECT_1`() = runBlocking {
+    fun `markCorrect on WRONG goes to CORRECT_ONCE`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.WRONG, correctCount = 0)
+            studyStatus = StudyStatus.WRONG, correctCount = 0)
         repo.markCorrect(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.CORRECT_1, updated.albumBucket)
+        assertEquals(StudyStatus.CORRECT_ONCE, updated.studyStatus)
     }
 
     @Test
     fun `markCorrect on FLAGGED stays FLAGGED`() = runBlocking {
         val q = Question(id = 1, questionText = "Q1", answerText = "A1",
-            albumBucket = AlbumBucket.FLAGGED, isFlagged = true)
+            studyStatus = StudyStatus.FLAGGED, isFlagged = true)
         repo.markCorrect(q)
 
         val updated = fakeDao.lastUpdatedQuestion!!
-        assertEquals(AlbumBucket.FLAGGED, updated.albumBucket)
+        assertEquals(StudyStatus.FLAGGED, updated.studyStatus)
     }
 }
 
-// Fake DAO for testing without Room
 class FakeQuestionDao : QuestionDao {
-    val questionsInBuckets = mutableMapOf<AlbumBucket, MutableList<Question>>()
+    val questionsInStatuses = mutableMapOf<StudyStatus, MutableList<Question>>()
     var lastUpdatedQuestion: Question? = null
     private val allQuestions = mutableListOf<Question>()
 
-    override suspend fun getRandomByBucket(bucket: AlbumBucket): Question? {
-        return questionsInBuckets[bucket]?.randomOrNull()
+    override suspend fun getRandomByStatus(status: StudyStatus): Question? {
+        return questionsInStatuses[status]?.randomOrNull()
     }
 
-    override fun getByBucket(bucket: AlbumBucket): Flow<List<Question>> {
-        return flowOf(questionsInBuckets[bucket] ?: emptyList())
+    override fun getByStatus(status: StudyStatus): Flow<List<Question>> {
+        return flowOf(questionsInStatuses[status] ?: emptyList())
     }
 
     override fun getFlagged(): Flow<List<Question>> {
         return flowOf(allQuestions.filter { it.isFlagged })
     }
 
-    override fun getBucketCounts(): Flow<List<BucketCount>> {
-        return flowOf(questionsInBuckets.map { (bucket, list) ->
-            BucketCount(bucket, list.size)
+    override fun getStatusCounts(): Flow<List<StatusCount>> {
+        return flowOf(questionsInStatuses.map { (status, list) ->
+            StatusCount(status, list.size)
         })
     }
 
-    override suspend fun getCountForBucket(bucket: AlbumBucket): Int {
-        return questionsInBuckets[bucket]?.size ?: 0
+    override suspend fun getCountForStatus(status: StudyStatus): Int {
+        return questionsInStatuses[status]?.size ?: 0
     }
 
     override fun getTotalCount(): Flow<Int> = flowOf(allQuestions.size)
@@ -205,5 +202,45 @@ class FakeQuestionDao : QuestionDao {
 
     override suspend fun deleteById(id: Long) {
         allQuestions.removeAll { it.id == id }
+    }
+
+    override suspend fun deleteAll() {
+        allQuestions.clear()
+    }
+
+    override fun getByAlbumId(albumId: Long): Flow<List<Question>> =
+        flowOf(allQuestions.filter { it.albumId == albumId })
+
+    override fun getUncategorized(): Flow<List<Question>> =
+        flowOf(allQuestions.filter { it.albumId == null })
+
+    override fun getCountByAlbumId(albumId: Long): Flow<Int> =
+        flowOf(allQuestions.count { it.albumId == albumId })
+
+    override fun getUncategorizedCount(): Flow<Int> =
+        flowOf(allQuestions.count { it.albumId == null })
+
+    override suspend fun deleteByAlbumId(albumId: Long) {
+        allQuestions.removeAll { it.albumId == albumId }
+    }
+
+    override suspend fun clearAlbumId(albumId: Long) {
+        val updated = allQuestions.map {
+            if (it.albumId == albumId) it.copy(albumId = null) else it
+        }
+        allQuestions.clear()
+        allQuestions.addAll(updated)
+    }
+
+    override suspend fun getRandomByStatusAndAlbum(status: StudyStatus, albumId: Long): Question? {
+        return allQuestions.filter { it.studyStatus == status && it.albumId == albumId && !it.isFlagged }.randomOrNull()
+    }
+
+    override suspend fun getRandomByStatusUncategorized(status: StudyStatus): Question? {
+        return allQuestions.filter { it.studyStatus == status && it.albumId == null && !it.isFlagged }.randomOrNull()
+    }
+
+    override suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String): Question? {
+        return allQuestions.filter { it.studyStatus == status && it.albumId == albumId && !it.isFlagged }.randomOrNull()
     }
 }

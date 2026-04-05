@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,11 +10,12 @@ data class Question(
     val questionText: String,
     val answerText: String,
     val topicTag: String = "",
-    val albumBucket: AlbumBucket = AlbumBucket.NEVER_ASKED,
+    val albumId: Long? = null,
+    @ColumnInfo(name = "albumBucket") val studyStatus: StudyStatus = StudyStatus.NEVER_ASKED,
     val correctCount: Int = 0,
     val isFlagged: Boolean = false,
     val flagReason: String? = null,
-    val previousAlbum: AlbumBucket? = null,
+    @ColumnInfo(name = "previousAlbum") val previousStatus: StudyStatus? = null,
     val lastAnsweredAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -1,6 +1,6 @@
 package ai.mannhart.angelasstudylock.data.db
 
-import ai.mannhart.angelasstudylock.data.model.AlbumBucket
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -16,44 +16,44 @@ class ConvertersTest {
     }
 
     @Test
-    fun `fromAlbumBucket converts each value correctly`() {
-        for (bucket in AlbumBucket.entries) {
-            assertEquals(bucket.name, converters.fromAlbumBucket(bucket))
+    fun `fromStudyStatus converts each value correctly`() {
+        for (status in StudyStatus.entries) {
+            assertEquals(status.name, converters.fromStudyStatus(status))
         }
     }
 
     @Test
-    fun `toAlbumBucket converts each name correctly`() {
-        for (bucket in AlbumBucket.entries) {
-            assertEquals(bucket, converters.toAlbumBucket(bucket.name))
+    fun `toStudyStatus converts each name correctly`() {
+        for (status in StudyStatus.entries) {
+            assertEquals(status, converters.toStudyStatus(status.name))
         }
     }
 
     @Test
     fun `roundtrip conversion preserves value`() {
-        for (bucket in AlbumBucket.entries) {
-            val string = converters.fromAlbumBucket(bucket)
-            val result = converters.toAlbumBucket(string)
-            assertEquals(bucket, result)
+        for (status in StudyStatus.entries) {
+            val string = converters.fromStudyStatus(status)
+            val result = converters.toStudyStatus(string)
+            assertEquals(status, result)
         }
     }
 
     @Test
     fun `nullable converter handles null`() {
-        assertNull(converters.fromNullableAlbumBucket(null))
-        assertNull(converters.toNullableAlbumBucket(null))
+        assertNull(converters.fromNullableStudyStatus(null))
+        assertNull(converters.toNullableStudyStatus(null))
     }
 
     @Test
     fun `nullable converter handles non-null values`() {
-        for (bucket in AlbumBucket.entries) {
-            assertEquals(bucket.name, converters.fromNullableAlbumBucket(bucket))
-            assertEquals(bucket, converters.toNullableAlbumBucket(bucket.name))
+        for (status in StudyStatus.entries) {
+            assertEquals(status.name, converters.fromNullableStudyStatus(status))
+            assertEquals(status, converters.toNullableStudyStatus(status.name))
         }
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `toAlbumBucket throws on invalid name`() {
-        converters.toAlbumBucket("INVALID_BUCKET")
+    fun `toStudyStatus throws on invalid name`() {
+        converters.toStudyStatus("INVALID_STATUS")
     }
 }

@@ -1,19 +1,24 @@
 package ai.mannhart.angelasstudylock.data.db
 
 import androidx.room.TypeConverter
-import ai.mannhart.angelasstudylock.data.model.AlbumBucket
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 
 class Converters {
 
     @TypeConverter
-    fun fromAlbumBucket(value: AlbumBucket): String = value.name
+    fun fromStudyStatus(value: StudyStatus): String = value.name
 
     @TypeConverter
-    fun toAlbumBucket(value: String): AlbumBucket = AlbumBucket.valueOf(value)
+    fun toStudyStatus(value: String): StudyStatus = when (value) {
+        // Handle legacy enum names from older DB versions
+        "CORRECT_1" -> StudyStatus.CORRECT_ONCE
+        "CORRECT_2", "CORRECT_3_PLUS" -> StudyStatus.MASTERED
+        else -> StudyStatus.valueOf(value)
+    }
 
     @TypeConverter
-    fun fromNullableAlbumBucket(value: AlbumBucket?): String? = value?.name
+    fun fromNullableStudyStatus(value: StudyStatus?): String? = value?.name
 
     @TypeConverter
-    fun toNullableAlbumBucket(value: String?): AlbumBucket? = value?.let { AlbumBucket.valueOf(it) }
+    fun toNullableStudyStatus(value: String?): StudyStatus? = value?.let { toStudyStatus(it) }
 }

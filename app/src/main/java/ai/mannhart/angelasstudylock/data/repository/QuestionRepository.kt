@@ -1,8 +1,8 @@
 package ai.mannhart.angelasstudylock.data.repository
 
-import ai.mannhart.angelasstudylock.data.db.BucketCount
+import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
-import ai.mannhart.angelasstudylock.data.model.AlbumBucket
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -13,37 +13,36 @@ import kotlin.random.Random
 class QuestionRepository @Inject constructor(
     private val questionDao: QuestionDao
 ) {
-    private val weightedBuckets = listOf(
-        AlbumBucket.WRONG to 40,
-        AlbumBucket.CORRECT_1 to 30,
-        AlbumBucket.NEVER_ASKED to 15,
-        AlbumBucket.CORRECT_2 to 10,
-        AlbumBucket.CORRECT_3_PLUS to 5
+    private val weightedStatuses = listOf(
+        StudyStatus.WRONG to 45,
+        StudyStatus.NEVER_ASKED to 25,
+        StudyStatus.CORRECT_ONCE to 20,
+        StudyStatus.MASTERED to 10
     )
 
     suspend fun getNextQuestion(): Question? {
         val roll = Random.nextInt(100)
         var cumulative = 0
-        for ((bucket, weight) in weightedBuckets) {
+        for ((status, weight) in weightedStatuses) {
             cumulative += weight
             if (roll < cumulative) {
-                val question = questionDao.getRandomByBucket(bucket)
+                val question = questionDao.getRandomByStatus(status)
                 if (question != null) return question
             }
         }
-        // Fallback: try all buckets in priority order
-        for ((bucket, _) in weightedBuckets) {
-            val question = questionDao.getRandomByBucket(bucket)
+        // Fallback: try all statuses in priority order
+        for ((status, _) in weightedStatuses) {
+            val question = questionDao.getRandomByStatus(status)
             if (question != null) return question
         }
         return null
     }
 
     suspend fun markCorrect(question: Question) {
-        val newBucket = question.albumBucket.nextOnCorrect()
+        val newStatus = question.studyStatus.nextOnCorrect()
         questionDao.update(
             question.copy(
-                albumBucket = newBucket,
+                studyStatus = newStatus,
                 correctCount = question.correctCount + 1,
                 lastAnsweredAt = System.currentTimeMillis()
             )
@@ -53,7 +52,7 @@ class QuestionRepository @Inject constructor(
     suspend fun markWrong(question: Question) {
         questionDao.update(
             question.copy(
-                albumBucket = AlbumBucket.onWrong(),
+                studyStatus = StudyStatus.onWrong(),
                 correctCount = 0,
                 lastAnsweredAt = System.currentTimeMillis()
             )
@@ -65,8 +64,8 @@ class QuestionRepository @Inject constructor(
             question.copy(
                 isFlagged = true,
                 flagReason = reason,
-                previousAlbum = question.albumBucket,
-                albumBucket = AlbumBucket.FLAGGED
+                previousStatus = question.studyStatus,
+                studyStatus = StudyStatus.FLAGGED
             )
         )
     }
@@ -76,17 +75,17 @@ class QuestionRepository @Inject constructor(
             question.copy(
                 isFlagged = false,
                 flagReason = null,
-                albumBucket = question.previousAlbum ?: AlbumBucket.NEVER_ASKED,
-                previousAlbum = null
+                studyStatus = question.previousStatus ?: StudyStatus.NEVER_ASKED,
+                previousStatus = null
             )
         )
     }
 
-    fun getByBucket(bucket: AlbumBucket): Flow<List<Question>> = questionDao.getByBucket(bucket)
+    fun getByStatus(status: StudyStatus): Flow<List<Question>> = questionDao.getByStatus(status)
 
     fun getFlagged(): Flow<List<Question>> = questionDao.getFlagged()
 
-    fun getBucketCounts(): Flow<List<BucketCount>> = questionDao.getBucketCounts()
+    fun getStatusCounts(): Flow<List<StatusCount>> = questionDao.getStatusCounts()
 
     fun getTotalCount(): Flow<Int> = questionDao.getTotalCount()
 
@@ -99,4 +98,55 @@ class QuestionRepository @Inject constructor(
     suspend fun insertQuestion(question: Question) = questionDao.insert(question)
 
     suspend fun deleteQuestion(id: Long) = questionDao.deleteById(id)
+
+    suspend fun deleteAllQuestions() = questionDao.deleteAll()
+
+    suspend fun deleteQuestionsByAlbum(albumId: Long) = questionDao.deleteByAlbumId(albumId)
+
+    fun getByAlbumId(albumId: Long): Flow<List<Question>> = questionDao.getByAlbumId(albumId)
+
+    fun getUncategorized(): Flow<List<Question>> = questionDao.getUncategorized()
+
+    fun getUncategorizedCount(): Flow<Int> = questionDao.getUncategorizedCount()
+
+    fun getCountByAlbumId(albumId: Long): Flow<Int> = questionDao.getCountByAlbumId(albumId)
+
+    suspend fun getNextQuestionForAlbum(albumId: Long): Question? {
+        val roll = Random.nextInt(100)
+        var cumulative = 0
+        for ((status, weight) in weightedStatuses) {
+            cumulative += weight
+            if (roll < cumulative) {
+                val question = questionDao.getRandomByStatusAndAlbum(status, albumId)
+                if (question != null) return question
+            }
+        }
+        for ((status, _) in weightedStatuses) {
+            val question = questionDao.getRandomByStatusAndAlbum(status, albumId)
+            if (question != null) return question
+        }
+        return null
+    }
+
+    /**
+     * Get next question for an album and all its sub-decks.
+     * E.g., studying "Biology" also includes "Biology::Chapter 1", etc.
+     */
+    suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
+        val prefix = "$albumName::%"
+        val roll = Random.nextInt(100)
+        var cumulative = 0
+        for ((status, weight) in weightedStatuses) {
+            cumulative += weight
+            if (roll < cumulative) {
+                val question = questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
+                if (question != null) return question
+            }
+        }
+        for ((status, _) in weightedStatuses) {
+            val question = questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
+            if (question != null) return question
+        }
+        return null
+    }
 }
