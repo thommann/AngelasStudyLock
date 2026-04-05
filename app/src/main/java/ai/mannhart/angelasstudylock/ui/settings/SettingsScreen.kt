@@ -1,0 +1,664 @@
+package ai.mannhart.angelasstudylock.ui.settings
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.showAppPicker) {
+        AppPickerScreen(
+            apps = uiState.installedApps,
+            searchQuery = uiState.appSearchQuery,
+            onSearchChange = { viewModel.updateAppSearch(it) },
+            onToggle = { viewModel.toggleAppBlocked(it) },
+            onBack = { viewModel.dismissAppPicker() }
+        )
+        return
+    }
+
+    if (uiState.showQuestionImport) {
+        QuestionImportScreen(
+            onAddQuestion = { q, a, t -> viewModel.addQuestion(q, a, t) },
+            onImportCsv = { viewModel.importQuestionsFromCsv(it) },
+            onBack = { viewModel.dismissQuestionImport() }
+        )
+        return
+    }
+
+    if (uiState.showScheduleEditor) {
+        ScheduleEditorScreen(
+            entries = state.scheduleEntries,
+            onAdd = { viewModel.addScheduleEntry(it) },
+            onDelete = { viewModel.deleteScheduleEntry(it) },
+            onBack = { viewModel.dismissScheduleEditor() }
+        )
+        return
+    }
+
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Text(
+                    text = "Settings",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Service toggle
+            item {
+                SettingsCard(title = "Monitoring Service") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Enable app blocking")
+                            Text(
+                                text = if (state.serviceEnabled) "Active" else "Inactive",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = state.serviceEnabled,
+                            onCheckedChange = { viewModel.toggleService(it) }
+                        )
+                    }
+                }
+            }
+
+            // Blocked Apps
+            item {
+                SettingsCard(title = "Blocked Apps") {
+                    if (state.blockedApps.isEmpty()) {
+                        Text(
+                            "No apps blocked",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        state.blockedApps.forEach { app ->
+                            Text(
+                                text = app.displayName,
+                                modifier = Modifier.padding(vertical = 2.dp),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.showAppPicker() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Manage Blocked Apps")
+                    }
+                }
+            }
+
+            // Daily Limits
+            item {
+                SettingsCard(title = "Daily Screen Time Limits") {
+                    Text(
+                        "Minutes per day for blocked apps (resets at 03:00)",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                    dayNames.forEachIndexed { index, name ->
+                        val dayOfWeek = index + 1
+                        val current = state.dailyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutes ?: 30
+                        LimitRow(
+                            label = name,
+                            value = current,
+                            onValueChange = { viewModel.setDailyLimit(dayOfWeek, it) }
+                        )
+                    }
+                }
+            }
+
+            // Hourly Limits
+            item {
+                SettingsCard(title = "Hourly Limits") {
+                    Text(
+                        "Minutes per hour for blocked apps",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                    dayNames.forEachIndexed { index, name ->
+                        val dayOfWeek = index + 1
+                        val current = state.hourlyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutesPerHour ?: 15
+                        LimitRow(
+                            label = name,
+                            value = current,
+                            onValueChange = { viewModel.setHourlyLimit(dayOfWeek, it) }
+                        )
+                    }
+                }
+            }
+
+            // Block Schedule
+            item {
+                SettingsCard(title = "Block Schedule") {
+                    Text(
+                        "Time ranges when apps are always blocked",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (state.scheduleEntries.isNotEmpty()) {
+                        val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        state.scheduleEntries.forEach { entry ->
+                            Text(
+                                text = "${dayNames.getOrElse(entry.dayOfWeek) { "?" }}: ${"%02d:%02d".format(entry.startHour, entry.startMinute)} - ${"%02d:%02d".format(entry.endHour, entry.endMinute)}",
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.showScheduleEditor() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Edit Schedule")
+                    }
+                }
+            }
+
+            // Questions
+            item {
+                SettingsCard(title = "Questions") {
+                    OutlinedButton(
+                        onClick = { viewModel.showQuestionImport() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Add / Import Questions")
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(32.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun LimitRow(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, fontSize = 14.sp, modifier = Modifier.width(48.dp))
+        OutlinedTextField(
+            value = value.toString(),
+            onValueChange = { text ->
+                text.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) }
+            },
+            modifier = Modifier.width(80.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            suffix = { Text("min") }
+        )
+    }
+}
+
+@Composable
+private fun AppPickerScreen(
+    apps: List<InstalledApp>,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    onToggle: (InstalledApp) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back")
+            }
+            Text("Select Apps to Block", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search apps...") },
+            singleLine = true
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        val filtered = if (searchQuery.isBlank()) apps
+        else apps.filter { it.displayName.contains(searchQuery, ignoreCase = true) }
+
+        LazyColumn {
+            items(filtered, key = { it.packageName }) { app ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = app.isBlocked,
+                        onCheckedChange = { onToggle(app) }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(app.displayName, fontSize = 14.sp)
+                        Text(
+                            app.packageName,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestionImportScreen(
+    onAddQuestion: (String, String, String) -> Unit,
+    onImportCsv: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var questionText by remember { mutableStateOf("") }
+    var answerText by remember { mutableStateOf("") }
+    var topicTag by remember { mutableStateOf("") }
+    var importMessage by remember { mutableStateOf<String?>(null) }
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri?.let {
+            try {
+                val inputStream = context.contentResolver.openInputStream(it)
+                val reader = BufferedReader(InputStreamReader(inputStream))
+                val content = reader.readText()
+                reader.close()
+                onImportCsv(content)
+                importMessage = "Questions imported successfully"
+            } catch (e: Exception) {
+                importMessage = "Import failed: ${e.message}"
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back")
+            }
+            Text("Add Questions", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Manual add
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Add Single Question", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = questionText,
+                    onValueChange = { questionText = it },
+                    label = { Text("Question") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = answerText,
+                    onValueChange = { answerText = it },
+                    label = { Text("Answer") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = topicTag,
+                    onValueChange = { topicTag = it },
+                    label = { Text("Topic (optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        if (questionText.isNotBlank() && answerText.isNotBlank()) {
+                            onAddQuestion(questionText, answerText, topicTag)
+                            questionText = ""
+                            answerText = ""
+                            topicTag = ""
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = questionText.isNotBlank() && answerText.isNotBlank()
+                ) {
+                    Text("Add Question")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // CSV Import
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Import from CSV", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Format: question,answer,topic",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { csvLauncher.launch(arrayOf("text/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.FileUpload, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Choose CSV File")
+                }
+                importMessage?.let {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleEditorScreen(
+    entries: List<BlockScheduleEntry>,
+    onAdd: (BlockScheduleEntry) -> Unit,
+    onDelete: (Long) -> Unit,
+    onBack: () -> Unit
+) {
+    val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back")
+            }
+            Text("Block Schedule", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            items(entries, key = { it.id }) { entry ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = dayNames.getOrElse(entry.dayOfWeek) { "?" },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${"%02d:%02d".format(entry.startHour, entry.startMinute)} - ${"%02d:%02d".format(entry.endHour, entry.endMinute)}",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { onDelete(entry.id) }) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = { showAddDialog = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Add Schedule Block")
+        }
+    }
+
+    if (showAddDialog) {
+        AddScheduleDialog(
+            onDismiss = { showAddDialog = false },
+            onConfirm = { entry ->
+                onAdd(entry)
+                showAddDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddScheduleDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (BlockScheduleEntry) -> Unit
+) {
+    var selectedDay by remember { mutableIntStateOf(1) }
+    var startHour by remember { mutableStateOf("22") }
+    var startMinute by remember { mutableStateOf("00") }
+    var endHour by remember { mutableStateOf("07") }
+    var endMinute by remember { mutableStateOf("00") }
+    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Schedule Block") },
+        text = {
+            Column {
+                Text("Day:", fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    dayNames.forEachIndexed { index, name ->
+                        val day = index + 1
+                        TextButton(
+                            onClick = { selectedDay = day },
+                            colors = if (selectedDay == day) {
+                                androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            } else {
+                                androidx.compose.material3.ButtonDefaults.textButtonColors()
+                            }
+                        ) {
+                            Text(name, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = startHour,
+                        onValueChange = { startHour = it.take(2) },
+                        modifier = Modifier.width(56.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text(":", modifier = Modifier.padding(horizontal = 4.dp))
+                    TextField(
+                        value = startMinute,
+                        onValueChange = { startMinute = it.take(2) },
+                        modifier = Modifier.width(56.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text(" - ", modifier = Modifier.padding(horizontal = 8.dp))
+                    TextField(
+                        value = endHour,
+                        onValueChange = { endHour = it.take(2) },
+                        modifier = Modifier.width(56.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    Text(":", modifier = Modifier.padding(horizontal = 4.dp))
+                    TextField(
+                        value = endMinute,
+                        onValueChange = { endMinute = it.take(2) },
+                        modifier = Modifier.width(56.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(
+                        BlockScheduleEntry(
+                            dayOfWeek = selectedDay,
+                            startHour = startHour.toIntOrNull()?.coerceIn(0, 23) ?: 0,
+                            startMinute = startMinute.toIntOrNull()?.coerceIn(0, 59) ?: 0,
+                            endHour = endHour.toIntOrNull()?.coerceIn(0, 23) ?: 0,
+                            endMinute = endMinute.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                        )
+                    )
+                }
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}

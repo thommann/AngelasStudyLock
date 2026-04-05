@@ -1,0 +1,220 @@
+package ai.mannhart.angelasstudylock.ui.settings
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
+import ai.mannhart.angelasstudylock.data.model.BlockedApp
+import ai.mannhart.angelasstudylock.data.model.DailyLimit
+import ai.mannhart.angelasstudylock.data.model.HourlyLimit
+import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
+import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
+import ai.mannhart.angelasstudylock.data.repository.UsageRepository
+import ai.mannhart.angelasstudylock.service.AppMonitorService
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class InstalledApp(
+    val packageName: String,
+    val displayName: String,
+    val isBlocked: Boolean
+)
+
+data class SettingsState(
+    val serviceEnabled: Boolean = false,
+    val blockedApps: List<BlockedApp> = emptyList(),
+    val dailyLimits: List<DailyLimit> = emptyList(),
+    val hourlyLimits: List<HourlyLimit> = emptyList(),
+    val scheduleEntries: List<BlockScheduleEntry> = emptyList(),
+    val showAppPicker: Boolean = false,
+    val showQuestionImport: Boolean = false,
+    val showScheduleEditor: Boolean = false,
+    val installedApps: List<InstalledApp> = emptyList(),
+    val appSearchQuery: String = ""
+)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val blockConfigRepository: BlockConfigRepository,
+    private val usageRepository: UsageRepository,
+    private val questionRepository: QuestionRepository
+) : ViewModel() {
+
+    val state: StateFlow<SettingsState> = combine(
+        usageRepository.serviceEnabled,
+        blockConfigRepository.getBlockedApps(),
+        blockConfigRepository.getDailyLimits(),
+        blockConfigRepository.getHourlyLimits(),
+        blockConfigRepository.getAllScheduleEntries()
+    ) { enabled, blocked, daily, hourly, schedule ->
+        SettingsState(
+            serviceEnabled = enabled,
+            blockedApps = blocked,
+            dailyLimits = daily,
+            hourlyLimits = hourly,
+            scheduleEntries = schedule
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsState())
+
+    private val _uiState = MutableStateFlow(SettingsState())
+    val uiState: StateFlow<SettingsState> = _uiState
+
+    fun toggleService(enabled: Boolean) {
+        viewModelScope.launch {
+            usageRepository.setServiceEnabled(enabled)
+            if (enabled) {
+                AppMonitorService.start(context)
+            } else {
+                AppMonitorService.stop(context)
+            }
+        }
+    }
+
+    fun showAppPicker() {
+        viewModelScope.launch {
+            val pm = context.packageManager
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
+            val blockedSet = state.value.blockedApps.map { it.packageName }.toSet()
+
+            val apps = resolveInfos
+                .map { ri ->
+                    InstalledApp(
+                        packageName = ri.activityInfo.packageName,
+                        displayName = ri.loadLabel(pm).toString(),
+                        isBlocked = ri.activityInfo.packageName in blockedSet
+                    )
+                }
+                .distinctBy { it.packageName }
+                .filter { it.packageName != context.packageName }
+                .sortedBy { it.displayName.lowercase() }
+
+            _uiState.update { it.copy(showAppPicker = true, installedApps = apps) }
+        }
+    }
+
+    fun dismissAppPicker() {
+        _uiState.update { it.copy(showAppPicker = false, appSearchQuery = "") }
+    }
+
+    fun updateAppSearch(query: String) {
+        _uiState.update { it.copy(appSearchQuery = query) }
+    }
+
+    fun toggleAppBlocked(app: InstalledApp) {
+        viewModelScope.launch {
+            blockConfigRepository.setAppBlocked(app.packageName, app.displayName, !app.isBlocked)
+            _uiState.update { state ->
+                state.copy(
+                    installedApps = state.installedApps.map {
+                        if (it.packageName == app.packageName) it.copy(isBlocked = !it.isBlocked) else it
+                    }
+                )
+            }
+        }
+    }
+
+    fun setDailyLimit(dayOfWeek: Int, minutes: Int) {
+        viewModelScope.launch {
+            blockConfigRepository.setDailyLimit(dayOfWeek, minutes)
+        }
+    }
+
+    fun setHourlyLimit(dayOfWeek: Int, minutes: Int) {
+        viewModelScope.launch {
+            blockConfigRepository.setHourlyLimit(dayOfWeek, minutes)
+        }
+    }
+
+    fun addScheduleEntry(entry: BlockScheduleEntry) {
+        viewModelScope.launch {
+            blockConfigRepository.addScheduleEntry(entry)
+        }
+    }
+
+    fun deleteScheduleEntry(id: Long) {
+        viewModelScope.launch {
+            blockConfigRepository.deleteScheduleEntry(id)
+        }
+    }
+
+    fun showQuestionImport() {
+        _uiState.update { it.copy(showQuestionImport = true) }
+    }
+
+    fun dismissQuestionImport() {
+        _uiState.update { it.copy(showQuestionImport = false) }
+    }
+
+    fun addQuestion(questionText: String, answerText: String, topicTag: String) {
+        viewModelScope.launch {
+            questionRepository.insertQuestion(
+                Question(
+                    questionText = questionText,
+                    answerText = answerText,
+                    topicTag = topicTag
+                )
+            )
+        }
+    }
+
+    fun importQuestionsFromCsv(csvContent: String) {
+        viewModelScope.launch {
+            val questions = csvContent.lines()
+                .drop(1) // skip header
+                .filter { it.isNotBlank() }
+                .mapNotNull { line ->
+                    val parts = parseCsvLine(line)
+                    if (parts.size >= 2) {
+                        Question(
+                            questionText = parts[0],
+                            answerText = parts[1],
+                            topicTag = parts.getOrElse(2) { "" }
+                        )
+                    } else null
+                }
+            questionRepository.insertQuestions(questions)
+        }
+    }
+
+    private fun parseCsvLine(line: String): List<String> {
+        val result = mutableListOf<String>()
+        var current = StringBuilder()
+        var inQuotes = false
+        for (c in line) {
+            when {
+                c == '"' -> inQuotes = !inQuotes
+                c == ',' && !inQuotes -> {
+                    result.add(current.toString().trim())
+                    current = StringBuilder()
+                }
+                else -> current.append(c)
+            }
+        }
+        result.add(current.toString().trim())
+        return result
+    }
+
+    fun showScheduleEditor() {
+        _uiState.update { it.copy(showScheduleEditor = true) }
+    }
+
+    fun dismissScheduleEditor() {
+        _uiState.update { it.copy(showScheduleEditor = false) }
+    }
+}
