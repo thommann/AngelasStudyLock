@@ -1,17 +1,20 @@
 package ai.mannhart.angelasstudylock.data.repository
 
+import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
 import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
 
 @Singleton
 class QuestionRepository @Inject constructor(
-    private val questionDao: QuestionDao
+    private val questionDao: QuestionDao,
+    private val usagePreferences: UsagePreferences
 ) {
     private val weightedStatuses = listOf(
         StudyStatus.WRONG to 45,
@@ -20,25 +23,35 @@ class QuestionRepository @Inject constructor(
         StudyStatus.MASTERED to 10
     )
 
-    private suspend fun weightedRandomQuestion(fetch: suspend (StudyStatus) -> Question?): Question? {
+    private suspend fun getCutoff(status: StudyStatus): Long {
+        val now = System.currentTimeMillis()
+        val cooldownMs = if (status == StudyStatus.WRONG) {
+            usagePreferences.wrongCooldownMinutes.first() * 60_000L
+        } else {
+            usagePreferences.correctCooldownMinutes.first() * 60_000L
+        }
+        return now - cooldownMs
+    }
+
+    private suspend fun weightedRandomQuestion(fetch: suspend (StudyStatus, Long) -> Question?): Question? {
         val roll = Random.nextInt(100)
         var cumulative = 0
         for ((status, weight) in weightedStatuses) {
             cumulative += weight
             if (roll < cumulative) {
-                val question = fetch(status)
+                val question = fetch(status, getCutoff(status))
                 if (question != null) return question
             }
         }
         for ((status, _) in weightedStatuses) {
-            val question = fetch(status)
+            val question = fetch(status, getCutoff(status))
             if (question != null) return question
         }
         return null
     }
 
-    suspend fun getNextQuestion(): Question? = weightedRandomQuestion { status ->
-        questionDao.getRandomByStatus(status)
+    suspend fun getNextQuestion(): Question? = weightedRandomQuestion { status, cutoff ->
+        questionDao.getRandomByStatus(status, cutoff)
     }
 
     suspend fun markCorrect(question: Question) {
@@ -114,18 +127,18 @@ class QuestionRepository @Inject constructor(
 
     fun getCountByAlbumId(albumId: Long): Flow<Int> = questionDao.getCountByAlbumId(albumId)
 
-    suspend fun getNextQuestionForAlbum(albumId: Long): Question? = weightedRandomQuestion { status ->
-        questionDao.getRandomByStatusAndAlbum(status, albumId)
+    suspend fun getNextQuestionForAlbum(albumId: Long): Question? = weightedRandomQuestion { status, cutoff ->
+        questionDao.getRandomByStatusAndAlbum(status, albumId, cutoff)
     }
 
-    suspend fun getNextQuestionForAlbums(albumIds: List<Long>): Question? = weightedRandomQuestion { status ->
-        questionDao.getRandomByStatusAndAlbumIds(status, albumIds)
+    suspend fun getNextQuestionForAlbums(albumIds: List<Long>): Question? = weightedRandomQuestion { status, cutoff ->
+        questionDao.getRandomByStatusAndAlbumIds(status, albumIds, cutoff)
     }
 
     suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
         val prefix = "$albumName::%"
-        return weightedRandomQuestion { status ->
-            questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
+        return weightedRandomQuestion { status, cutoff ->
+            questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix, cutoff)
         }
     }
 }

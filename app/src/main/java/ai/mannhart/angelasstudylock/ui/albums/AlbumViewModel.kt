@@ -185,17 +185,35 @@ class AlbumViewModel @Inject constructor(
     }
 
     // --- Reward config ---
+    data class RewardConfig(
+        val minutesPerCorrect: Int = 1,
+        val streakLength: Int = 10,
+        val streakBonus: Int = 10,
+        val wrongCooldownMinutes: Int = 5,
+        val correctCooldownMinutes: Int = 10
+    )
+
     val rewardState = combine(
         usageRepository.minutesPerCorrect,
         usageRepository.streakLength,
-        usageRepository.streakBonus
-    ) { perCorrect, streakLen, bonus ->
-        Triple(perCorrect, streakLen, bonus)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Triple(1, 10, 10))
+        usageRepository.streakBonus,
+        usageRepository.wrongCooldownMinutes,
+        usageRepository.correctCooldownMinutes
+    ) { values ->
+        RewardConfig(
+            minutesPerCorrect = values[0] as Int,
+            streakLength = values[1] as Int,
+            streakBonus = values[2] as Int,
+            wrongCooldownMinutes = values[3] as Int,
+            correctCooldownMinutes = values[4] as Int
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RewardConfig())
 
     fun setMinutesPerCorrect(minutes: Int) { viewModelScope.launch { usageRepository.setMinutesPerCorrect(minutes) } }
     fun setStreakLength(length: Int) { viewModelScope.launch { usageRepository.setStreakLength(length) } }
     fun setStreakBonus(bonus: Int) { viewModelScope.launch { usageRepository.setStreakBonus(bonus) } }
+    fun setWrongCooldown(minutes: Int) { viewModelScope.launch { usageRepository.setWrongCooldownMinutes(minutes) } }
+    fun setCorrectCooldown(minutes: Int) { viewModelScope.launch { usageRepository.setCorrectCooldownMinutes(minutes) } }
 
     // --- Question import ---
     private val _importState = MutableStateFlow(ImportState())

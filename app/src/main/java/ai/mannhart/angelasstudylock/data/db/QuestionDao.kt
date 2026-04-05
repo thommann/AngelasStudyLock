@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface QuestionDao {
 
-    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status ORDER BY RANDOM() LIMIT 1")
-    suspend fun getRandomByStatus(status: StudyStatus): Question?
+    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND (lastAnsweredAt IS NULL OR lastAnsweredAt < :cutoff) ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByStatus(status: StudyStatus, cutoff: Long): Question?
 
     @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status")
     fun getByStatus(status: StudyStatus): Flow<List<Question>>
@@ -70,23 +70,24 @@ interface QuestionDao {
     @Query("UPDATE questions SET albumId = NULL WHERE albumId = :albumId")
     suspend fun clearAlbumId(albumId: Long)
 
-    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId = :albumId ORDER BY RANDOM() LIMIT 1")
-    suspend fun getRandomByStatusAndAlbum(status: StudyStatus, albumId: Long): Question?
+    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId = :albumId AND (lastAnsweredAt IS NULL OR lastAnsweredAt < :cutoff) ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByStatusAndAlbum(status: StudyStatus, albumId: Long, cutoff: Long): Question?
 
-    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IS NULL ORDER BY RANDOM() LIMIT 1")
-    suspend fun getRandomByStatusUncategorized(status: StudyStatus): Question?
+    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IS NULL AND (lastAnsweredAt IS NULL OR lastAnsweredAt < :cutoff) ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByStatusUncategorized(status: StudyStatus, cutoff: Long): Question?
 
     @Query("""
         SELECT q.* FROM questions q
         INNER JOIN albums a ON q.albumId = a.id
         WHERE q.isFlagged = 0 AND q.albumBucket = :status
         AND (a.id = :albumId OR a.name LIKE :prefix)
+        AND (q.lastAnsweredAt IS NULL OR q.lastAnsweredAt < :cutoff)
         ORDER BY RANDOM() LIMIT 1
     """)
-    suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String): Question?
+    suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String, cutoff: Long): Question?
 
-    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IN (:albumIds) ORDER BY RANDOM() LIMIT 1")
-    suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>): Question?
+    @Query("SELECT * FROM questions WHERE isFlagged = 0 AND albumBucket = :status AND albumId IN (:albumIds) AND (lastAnsweredAt IS NULL OR lastAnsweredAt < :cutoff) ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>, cutoff: Long): Question?
 }
 
 data class StatusCount(

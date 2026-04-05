@@ -1,9 +1,14 @@
 package ai.mannhart.angelasstudylock.data.repository
 
+import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
 import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -22,7 +27,11 @@ class QuestionRepositoryTest {
     @Before
     fun setup() {
         fakeDao = FakeQuestionDao()
-        repo = QuestionRepository(fakeDao)
+        val testDataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create {
+            File.createTempFile("test_prefs", ".preferences_pb")
+        }
+        val usagePreferences = UsagePreferences(testDataStore)
+        repo = QuestionRepository(fakeDao, usagePreferences)
     }
 
     @Test
@@ -159,7 +168,7 @@ class FakeQuestionDao : QuestionDao {
     var lastUpdatedQuestion: Question? = null
     private val allQuestions = mutableListOf<Question>()
 
-    override suspend fun getRandomByStatus(status: StudyStatus): Question? {
+    override suspend fun getRandomByStatus(status: StudyStatus, cutoff: Long): Question? {
         return questionsInStatuses[status]?.randomOrNull()
     }
 
@@ -232,19 +241,19 @@ class FakeQuestionDao : QuestionDao {
         allQuestions.addAll(updated)
     }
 
-    override suspend fun getRandomByStatusAndAlbum(status: StudyStatus, albumId: Long): Question? {
+    override suspend fun getRandomByStatusAndAlbum(status: StudyStatus, albumId: Long, cutoff: Long): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId == albumId && !it.isFlagged }.randomOrNull()
     }
 
-    override suspend fun getRandomByStatusUncategorized(status: StudyStatus): Question? {
+    override suspend fun getRandomByStatusUncategorized(status: StudyStatus, cutoff: Long): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId == null && !it.isFlagged }.randomOrNull()
     }
 
-    override suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String): Question? {
+    override suspend fun getRandomByStatusAndAlbumTree(status: StudyStatus, albumId: Long, prefix: String, cutoff: Long): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId == albumId && !it.isFlagged }.randomOrNull()
     }
 
-    override suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>): Question? {
+    override suspend fun getRandomByStatusAndAlbumIds(status: StudyStatus, albumIds: List<Long>, cutoff: Long): Question? {
         return allQuestions.filter { it.studyStatus == status && it.albumId in albumIds && !it.isFlagged }.randomOrNull()
     }
 }

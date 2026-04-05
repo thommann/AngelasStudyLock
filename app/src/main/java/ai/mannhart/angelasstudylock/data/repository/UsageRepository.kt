@@ -17,6 +17,8 @@ class UsageRepository @Inject constructor(
     val minutesPerCorrect: Flow<Int> = usagePreferences.minutesPerCorrect
     val streakLength: Flow<Int> = usagePreferences.streakLength
     val streakBonus: Flow<Int> = usagePreferences.streakBonus
+    val wrongCooldownMinutes: Flow<Int> = usagePreferences.wrongCooldownMinutes
+    val correctCooldownMinutes: Flow<Int> = usagePreferences.correctCooldownMinutes
 
     suspend fun getEarnedMinutes(): Int = usagePreferences.earnedMinutes.first()
 
@@ -42,6 +44,8 @@ class UsageRepository @Inject constructor(
     suspend fun setMinutesPerCorrect(minutes: Int) = usagePreferences.setMinutesPerCorrect(minutes)
     suspend fun setStreakLength(length: Int) = usagePreferences.setStreakLength(length)
     suspend fun setStreakBonus(bonus: Int) = usagePreferences.setStreakBonus(bonus)
+    suspend fun setWrongCooldownMinutes(minutes: Int) = usagePreferences.setWrongCooldownMinutes(minutes)
+    suspend fun setCorrectCooldownMinutes(minutes: Int) = usagePreferences.setCorrectCooldownMinutes(minutes)
 
     suspend fun deductEarnedMinutes(minutes: Int) {
         usagePreferences.deductEarnedMinutes(minutes)

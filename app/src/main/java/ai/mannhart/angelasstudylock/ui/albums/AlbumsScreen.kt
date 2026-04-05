@@ -157,7 +157,7 @@ private fun AlbumOverview(
     state: AlbumsScreenState,
     albumCounts: Map<Long, Int>,
     importState: AlbumViewModel.ImportState,
-    rewardState: Triple<Int, Int, Int>,
+    rewardState: AlbumViewModel.RewardConfig,
     viewModel: AlbumViewModel
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -261,12 +261,16 @@ private fun AlbumOverview(
             SectionCard(title = "Rewards") {
                 Text("Configure how many minutes are earned per correct answer", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
-                val (perCorrect, streakLen, bonus) = rewardState
-                LimitRow(label = "Per correct", value = perCorrect, onValueChange = { viewModel.setMinutesPerCorrect(it) })
-                LimitRow(label = "Streak", value = streakLen, onValueChange = { viewModel.setStreakLength(it) }, suffix = "")
-                LimitRow(label = "Bonus", value = bonus, onValueChange = { viewModel.setStreakBonus(it) })
+                LimitRow(label = "Per correct", value = rewardState.minutesPerCorrect, onValueChange = { viewModel.setMinutesPerCorrect(it) })
+                LimitRow(label = "Streak", value = rewardState.streakLength, onValueChange = { viewModel.setStreakLength(it) }, suffix = "")
+                LimitRow(label = "Bonus", value = rewardState.streakBonus, onValueChange = { viewModel.setStreakBonus(it) })
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("Every $streakLen correct in a row \u2192 +${bonus}m bonus", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Every ${rewardState.streakLength} correct in a row \u2192 +${rewardState.streakBonus}m bonus", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Cooldown before a question reappears", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(4.dp))
+                LimitRow(label = "After wrong", value = rewardState.wrongCooldownMinutes, onValueChange = { viewModel.setWrongCooldown(it) })
+                LimitRow(label = "After correct", value = rewardState.correctCooldownMinutes, onValueChange = { viewModel.setCorrectCooldown(it) })
             }
         }
 

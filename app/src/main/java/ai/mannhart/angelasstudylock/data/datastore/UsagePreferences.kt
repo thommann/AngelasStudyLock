@@ -33,6 +33,10 @@ class UsagePreferences @Inject constructor(
         const val DEFAULT_MINUTES_PER_CORRECT = 1
         const val DEFAULT_STREAK_LENGTH = 10
         const val DEFAULT_STREAK_BONUS = 10
+        val WRONG_COOLDOWN_MINUTES = intPreferencesKey("wrong_cooldown_minutes")
+        val CORRECT_COOLDOWN_MINUTES = intPreferencesKey("correct_cooldown_minutes")
+        const val DEFAULT_WRONG_COOLDOWN = 5
+        const val DEFAULT_CORRECT_COOLDOWN = 10
     }
 
     val earnedMinutes: Flow<Int> = dataStore.data.map { it[EARNED_MINUTES] ?: 0 }
@@ -42,6 +46,8 @@ class UsagePreferences @Inject constructor(
     val minutesPerCorrect: Flow<Int> = dataStore.data.map { it[MINUTES_PER_CORRECT] ?: DEFAULT_MINUTES_PER_CORRECT }
     val streakLength: Flow<Int> = dataStore.data.map { it[STREAK_LENGTH] ?: DEFAULT_STREAK_LENGTH }
     val streakBonus: Flow<Int> = dataStore.data.map { it[STREAK_BONUS] ?: DEFAULT_STREAK_BONUS }
+    val wrongCooldownMinutes: Flow<Int> = dataStore.data.map { it[WRONG_COOLDOWN_MINUTES] ?: DEFAULT_WRONG_COOLDOWN }
+    val correctCooldownMinutes: Flow<Int> = dataStore.data.map { it[CORRECT_COOLDOWN_MINUTES] ?: DEFAULT_CORRECT_COOLDOWN }
 
     suspend fun addEarnedMinutes(minutes: Int) {
         dataStore.edit { prefs ->
@@ -82,6 +88,14 @@ class UsagePreferences @Inject constructor(
 
     suspend fun setStreakBonus(bonus: Int) {
         dataStore.edit { it[STREAK_BONUS] = bonus.coerceAtLeast(1) }
+    }
+
+    suspend fun setWrongCooldownMinutes(minutes: Int) {
+        dataStore.edit { it[WRONG_COOLDOWN_MINUTES] = minutes.coerceAtLeast(0) }
+    }
+
+    suspend fun setCorrectCooldownMinutes(minutes: Int) {
+        dataStore.edit { it[CORRECT_COOLDOWN_MINUTES] = minutes.coerceAtLeast(0) }
     }
 
     suspend fun resetDaily() {
