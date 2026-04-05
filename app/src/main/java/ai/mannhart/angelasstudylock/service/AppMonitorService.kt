@@ -135,7 +135,7 @@ class AppMonitorService : Service() {
         val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
         val totalTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
-        val idleStats = "Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m  \u2022  Hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m  \u2022  Earned: +${earnedMinutes}m"
+        val idleStats = "\uD83D\uDD52 ${totalTodayMs / 60_000}m / ${dailyLimit}m  \u2022  \u23F3 ${totalThisHourMs / 60_000}m / ${hourlyLimit}m  \u2022  \u2B50 +${earnedMinutes}m"
 
         // No foreground app detected
         if (foregroundPkg == null) {
