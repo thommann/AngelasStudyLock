@@ -1,8 +1,5 @@
 package ai.mannhart.angelasstudylock.ui.study
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -164,6 +162,13 @@ fun StudyScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Question Card
+                    val cardScrollState = rememberScrollState()
+                    LaunchedEffect(state.isAnswerRevealed) {
+                        if (state.isAnswerRevealed) {
+                            cardScrollState.animateScrollTo(0)
+                        }
+                    }
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -176,36 +181,31 @@ fun StudyScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(cardScrollState)
                                 .padding(24.dp),
-                            verticalArrangement = Arrangement.Center,
+                            verticalArrangement = if (state.isAnswerRevealed) Arrangement.Top else Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            if (state.isAnswerRevealed) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    HtmlText(
+                                        html = question.answerText,
+                                        modifier = Modifier.padding(16.dp),
+                                        fontSize = 16.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(24.dp))
+                            }
+
                             HtmlText(
                                 html = question.questionText,
                                 fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-
-                            AnimatedVisibility(
-                                visible = state.isAnswerRevealed,
-                                enter = fadeIn() + slideInVertically()
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Spacer(modifier = Modifier.height(24.dp))
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        HtmlText(
-                                            html = question.answerText,
-                                            modifier = Modifier.padding(16.dp),
-                                            fontSize = 16.sp,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
 
