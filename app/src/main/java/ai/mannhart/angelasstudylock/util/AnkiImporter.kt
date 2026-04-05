@@ -133,8 +133,8 @@ object AnkiImporter {
                 }
             }
             cardsCursor.close()
-        } catch (_: Exception) {
-            // cards table might not exist in some exports; fall back below
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read cards table, using fallback deck", e)
         }
 
         // Fallback deck name if cards table was empty/missing

@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
-import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,13 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class AlbumWithCount(
-    val album: Album,
-    val questionCount: Int
-)
-
 data class AlbumsScreenState(
-    val albums: List<AlbumWithCount> = emptyList(),
+    val albums: List<Album> = emptyList(),
     val uncategorizedCount: Int = 0,
     val totalCount: Int = 0,
     val flaggedCount: Int = 0,
@@ -54,9 +49,8 @@ class AlbumViewModel @Inject constructor(
         questionRepository.getUncategorizedCount(),
         questionRepository.getFlaggedCount(),
     ) { albums, total, uncategorized, flagged ->
-        // Count questions per album
         AlbumsScreenState(
-            albums = albums.map { album -> AlbumWithCount(album, 0) },
+            albums = albums,
             uncategorizedCount = uncategorized,
             totalCount = total,
             flaggedCount = flagged,
@@ -68,10 +62,12 @@ class AlbumViewModel @Inject constructor(
 
     private val _detail = MutableStateFlow(AlbumDetailState())
     val detail: StateFlow<AlbumDetailState> = _detail
+    private var detailJob: Job? = null
 
     fun selectAlbum(album: Album) {
-        _detail.update { it.copy(target = AlbumDetailTarget.RealAlbum(album)) }
-        viewModelScope.launch {
+        _detail.update { it.copy(target = AlbumDetailTarget.RealAlbum(album), questions = emptyList()) }
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
             questionRepository.getByAlbumId(album.id).collect { questions ->
                 _detail.update { it.copy(questions = questions) }
             }
@@ -79,8 +75,9 @@ class AlbumViewModel @Inject constructor(
     }
 
     fun selectUncategorized() {
-        _detail.update { it.copy(target = AlbumDetailTarget.Uncategorized) }
-        viewModelScope.launch {
+        _detail.update { it.copy(target = AlbumDetailTarget.Uncategorized, questions = emptyList()) }
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
             questionRepository.getUncategorized().collect { questions ->
                 _detail.update { it.copy(questions = questions) }
             }
@@ -88,8 +85,9 @@ class AlbumViewModel @Inject constructor(
     }
 
     fun selectFlagged() {
-        _detail.update { it.copy(target = AlbumDetailTarget.Flagged) }
-        viewModelScope.launch {
+        _detail.update { it.copy(target = AlbumDetailTarget.Flagged, questions = emptyList()) }
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
             questionRepository.getFlagged().collect { questions ->
                 _detail.update { it.copy(questions = questions) }
             }
@@ -97,6 +95,8 @@ class AlbumViewModel @Inject constructor(
     }
 
     fun clearSelection() {
+        detailJob?.cancel()
+        detailJob = null
         _detail.value = AlbumDetailState()
     }
 
@@ -144,6 +144,8 @@ class AlbumViewModel @Inject constructor(
             } else {
                 albumRepository.deleteAlbum(id)
             }
+            detailJob?.cancel()
+            detailJob = null
             _detail.value = AlbumDetailState()
         }
     }

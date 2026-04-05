@@ -1,7 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +30,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,43 +111,62 @@ fun StudyScreen(
             // Album filter
             if (state.albums.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                var albumDropdownExpanded by remember { mutableStateOf(false) }
+                val selectedLabel = state.selectedAlbum?.name?.split("::")?.last()?.trim() ?: "All Albums"
+
+                Box {
                     Surface(
-                        onClick = { viewModel.selectAlbum(null) },
-                        color = if (state.selectedAlbum == null) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(8.dp)
+                        onClick = { albumDropdownExpanded = true },
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "All",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            fontSize = 13.sp,
-                            fontWeight = if (state.selectedAlbum == null) FontWeight.Bold else FontWeight.Normal,
-                            color = if (state.selectedAlbum == null) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    state.albums.forEach { album ->
-                        val isSelected = state.selectedAlbum?.id == album.id
-                        val label = album.name.split("::").last().trim()
-                        Surface(
-                            onClick = { viewModel.selectAlbum(album) },
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = label,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                text = selectedLabel,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "\u25BE",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = albumDropdownExpanded,
+                        onDismissRequest = { albumDropdownExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("All Albums", fontWeight = if (state.selectedAlbum == null) FontWeight.Bold else FontWeight.Normal) },
+                            onClick = {
+                                viewModel.selectAlbum(null)
+                                albumDropdownExpanded = false
+                            }
+                        )
+                        val sorted = state.albums.sortedBy { it.name.lowercase() }
+                        for (album in sorted) {
+                            val parts = album.name.split("::")
+                            val leaf = parts.last().trim()
+                            val depth = parts.size - 1
+                            val indent = "\u00A0\u00A0\u00A0\u00A0".repeat(depth)
+                            val isSelected = state.selectedAlbum?.id == album.id
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "$indent$leaf",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    viewModel.selectAlbum(album)
+                                    albumDropdownExpanded = false
+                                }
                             )
                         }
                     }

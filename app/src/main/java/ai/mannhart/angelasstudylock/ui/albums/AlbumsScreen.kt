@@ -93,12 +93,11 @@ private data class TreeNode(
     val totalCount: Int get() = ownCount + children.sumOf { it.totalCount }
 }
 
-private fun buildTree(albums: List<AlbumWithCount>, counts: Map<Long, Int>): List<TreeNode> {
-    // Group albums by their parent prefix
+private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNode> {
     data class AlbumInfo(val album: Album, val parts: List<String>, val count: Int)
 
-    val infos = albums.map { awc ->
-        AlbumInfo(awc.album, awc.album.name.split("::").map { it.trim() }, counts[awc.album.id] ?: 0)
+    val infos = albums.map { album ->
+        AlbumInfo(album, album.name.split("::").map { it.trim() }, counts[album.id] ?: 0)
     }.sortedBy { it.album.name.lowercase() }
 
     fun buildLevel(items: List<AlbumInfo>, depth: Int): List<TreeNode> {
@@ -379,6 +378,7 @@ private fun AlbumDetailView(
         is AlbumDetailTarget.Flagged -> "Flagged"
     }
     var showOverflow by remember { mutableStateOf(false) }
+    var showDeleteAllConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -429,7 +429,7 @@ private fun AlbumDetailView(
                             text = { Text("Delete all questions", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 showOverflow = false
-                                viewModel.deleteAllQuestionsInAlbum(target.album.id)
+                                showDeleteAllConfirm = true
                             }
                         )
                     }
@@ -496,6 +496,27 @@ private fun AlbumDetailView(
                     }) {
                         Text("Keep questions")
                     }
+                }
+            }
+        )
+    }
+
+    if (showDeleteAllConfirm && target is AlbumDetailTarget.RealAlbum) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllConfirm = false },
+            title = { Text("Delete All Questions") },
+            text = { Text("Delete all ${detail.questions.size} questions in this album? This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteAllConfirm = false
+                    viewModel.deleteAllQuestionsInAlbum(target.album.id)
+                }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllConfirm = false }) {
+                    Text("Cancel")
                 }
             }
         )
