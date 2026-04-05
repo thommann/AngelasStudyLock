@@ -38,7 +38,7 @@ data class InstalledApp(
     val isBlocked: Boolean
 )
 
-data class SettingsState(
+data class SettingsData(
     val serviceEnabled: Boolean = false,
     val blockedApps: List<BlockedApp> = emptyList(),
     val dailyLimits: List<DailyLimit> = emptyList(),
@@ -48,6 +48,9 @@ data class SettingsState(
     val streakLength: Int = 10,
     val streakBonus: Int = 10,
     val quotes: List<Quote> = emptyList(),
+)
+
+data class SettingsUiState(
     val showAppPicker: Boolean = false,
     val showQuestionImport: Boolean = false,
     val showScheduleEditor: Boolean = false,
@@ -78,7 +81,7 @@ class SettingsViewModel @Inject constructor(
         blockConfigRepository.getHourlyLimits(),
         blockConfigRepository.getAllScheduleEntries()
     ) { enabled, blocked, daily, hourly, schedule ->
-        SettingsState(
+        SettingsData(
             serviceEnabled = enabled,
             blockedApps = blocked,
             dailyLimits = daily,
@@ -95,17 +98,17 @@ class SettingsViewModel @Inject constructor(
         Triple(perCorrect, streakLen, bonus)
     }
 
-    val state: StateFlow<SettingsState> = combine(blockingState, rewardState, quoteDao.getAll()) { blocking, (perCorrect, streakLen, bonus), quotes ->
+    val state: StateFlow<SettingsData> = combine(blockingState, rewardState, quoteDao.getAll()) { blocking, (perCorrect, streakLen, bonus), quotes ->
         blocking.copy(
             minutesPerCorrect = perCorrect,
             streakLength = streakLen,
             streakBonus = bonus,
             quotes = quotes
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SettingsData())
 
-    private val _uiState = MutableStateFlow(SettingsState())
-    val uiState: StateFlow<SettingsState> = _uiState
+    private val _uiState = MutableStateFlow(SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> = _uiState
 
     fun toggleService(enabled: Boolean) {
         viewModelScope.launch {
@@ -296,7 +299,7 @@ class SettingsViewModel @Inject constructor(
             AppMonitorService.stop(context)
             database.clearAllTables()
             usageRepository.clearAll()
-            _uiState.value = SettingsState()
+            _uiState.value = SettingsUiState()
         }
     }
 

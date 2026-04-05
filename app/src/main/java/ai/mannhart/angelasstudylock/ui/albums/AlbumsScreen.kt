@@ -285,11 +285,7 @@ private fun TreeAlbumCard(
                     color = MaterialTheme.colorScheme.primary
                 )
                 if (hasChildren) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    IconButton(
-                        onClick = { expanded = !expanded },
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = { expanded = !expanded }) {
                         Icon(
                             if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = if (expanded) "Collapse" else "Expand",

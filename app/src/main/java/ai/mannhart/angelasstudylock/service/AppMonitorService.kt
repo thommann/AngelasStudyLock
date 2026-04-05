@@ -17,10 +17,10 @@ import android.util.Log
 import ai.mannhart.angelasstudylock.MainActivity
 import ai.mannhart.angelasstudylock.StudyLockApplication
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
-import ai.mannhart.angelasstudylock.data.datastore.dataStore
-import ai.mannhart.angelasstudylock.data.db.AppDatabase
+import ai.mannhart.angelasstudylock.data.db.QuoteDao
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.util.UsageStatsHelper
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,23 +28,30 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import androidx.room.Room
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class AppMonitorService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlayManager: BlockOverlayManager? = null
     private var isMonitoring = false
 
-    private lateinit var blockConfigRepository: BlockConfigRepository
-    private lateinit var usagePreferences: UsagePreferences
-    private lateinit var quoteDao: ai.mannhart.angelasstudylock.data.db.QuoteDao
+    @Inject lateinit var blockConfigRepository: BlockConfigRepository
+    @Inject lateinit var usagePreferences: UsagePreferences
+    @Inject lateinit var quoteDao: QuoteDao
 
     // Track current foreground session (UsageStatsManager only updates on app background)
     private var trackedPackage: String? = null
     private var trackedSinceMs: Long = 0L
-    private var screenOn: Boolean = true
+    @Volatile private var screenOn: Boolean = true
     private var accumulatedBeforeScreenOff: Long = 0L
+
+    // Cached config (refreshed every 30s to avoid per-second DB queries)
+    private var cachedDailyLimit = 30
+    private var cachedHourlyLimit = 15
+    private var cachedBlockedPackages = emptyList<String>()
+    private var lastCacheRefreshMs = 0L
 
     // Earned minutes consumption tracking
     private var consumptionStartMs: Long = 0L
@@ -60,21 +67,22 @@ class AppMonitorService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    screenOn = false
-                    if (trackedPackage != null && trackedSinceMs > 0) {
-                        accumulatedBeforeScreenOff += System.currentTimeMillis() - trackedSinceMs
-                        trackedSinceMs = 0L
+            val action = intent.action
+            serviceScope.launch {
+                when (action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        screenOn = false
+                        if (trackedPackage != null && trackedSinceMs > 0) {
+                            accumulatedBeforeScreenOff += System.currentTimeMillis() - trackedSinceMs
+                            trackedSinceMs = 0L
+                        }
+                        resetConsumption()
                     }
-                    resetConsumption()
-                }
-                Intent.ACTION_SCREEN_ON -> {
-                    screenOn = true
-                    // Only resume session tracking if overlay is NOT showing,
-                    // otherwise freezeSessionTimer would pick up the elapsed time
-                    if (trackedPackage != null && overlayManager?.isShowing() != true) {
-                        trackedSinceMs = System.currentTimeMillis()
+                    Intent.ACTION_SCREEN_ON -> {
+                        screenOn = true
+                        if (trackedPackage != null && overlayManager?.isShowing() != true) {
+                            trackedSinceMs = System.currentTimeMillis()
+                        }
                     }
                 }
             }
@@ -84,12 +92,6 @@ class AppMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         overlayManager = BlockOverlayManager(this)
-
-        val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "studylock.db")
-            .build()
-        blockConfigRepository = BlockConfigRepository(db.blockConfigDao())
-        usagePreferences = UsagePreferences(applicationContext.dataStore)
-        quoteDao = db.quoteDao()
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
@@ -125,14 +127,24 @@ class AppMonitorService : Service() {
         }
     }
 
+    private suspend fun refreshCacheIfNeeded() {
+        val now = System.currentTimeMillis()
+        if (now - lastCacheRefreshMs > 30_000L) {
+            cachedDailyLimit = blockConfigRepository.getDailyLimitForToday()
+            cachedHourlyLimit = blockConfigRepository.getHourlyLimitForNow()
+            cachedBlockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
+            lastCacheRefreshMs = now
+        }
+    }
+
     private suspend fun checkForegroundApp() {
+        refreshCacheIfNeeded()
         val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
-        // Always fetch current limits, earned minutes, and total usage for the notification
-        val dailyLimit = blockConfigRepository.getDailyLimitForToday()
-        val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
+        val dailyLimit = cachedDailyLimit
+        val hourlyLimit = cachedHourlyLimit
         val earnedMinutes = usagePreferences.earnedMinutes.first()
-        val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
+        val blockedPackages = cachedBlockedPackages
         val totalTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
         val idleStats = "\uD83D\uDD52 Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m\n\u23F3 This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
