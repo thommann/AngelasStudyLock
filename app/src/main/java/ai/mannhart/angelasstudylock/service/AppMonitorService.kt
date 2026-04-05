@@ -125,15 +125,18 @@ class AppMonitorService : Service() {
     private suspend fun checkForegroundApp() {
         val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
-        // Always fetch current limits and earned minutes for the notification
+        // Always fetch current limits, earned minutes, and total usage for the notification
         val dailyLimit = blockConfigRepository.getDailyLimitForToday()
         val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
         val earnedMinutes = usagePreferences.earnedMinutes.first()
+        val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
+        val totalTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
+        val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
+        val idleStats = "All apps today: ${totalTodayMs / 60_000}m / ${dailyLimit}m | This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m"
 
         // No foreground app detected
         if (foregroundPkg == null) {
-            updateNotification("StudyLock Active",
-                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+            updateNotification("StudyLock Active", idleStats)
             return
         }
 
@@ -141,17 +144,14 @@ class AppMonitorService : Service() {
         if (foregroundPkg == packageName) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
-            updateNotification("StudyLock Active",
-                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+            updateNotification("StudyLock Active", idleStats)
             return
         }
 
-        val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
         if (foregroundPkg !in blockedPackages) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
-            updateNotification("StudyLock Active",
-                "All apps today: —/${dailyLimit}m | This hour: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
+            updateNotification("StudyLock Active", idleStats)
             return
         }
 

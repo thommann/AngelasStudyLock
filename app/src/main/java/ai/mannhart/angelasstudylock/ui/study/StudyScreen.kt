@@ -66,7 +66,30 @@ fun StudyScreen(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Stats Row
+            // Usage Stats
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    UsageStat("Today", state.usedTodayMinutes, state.dailyLimit)
+                    UsageStat("This hour", state.usedThisHourMinutes, state.hourlyLimit)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${state.earnedMinutesToday}m", fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text("Earned", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Session Stats Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -75,11 +98,6 @@ fun StudyScreen(
                     icon = Icons.Default.LocalFireDepartment,
                     value = "${state.currentStreak}",
                     label = "Streak"
-                )
-                StatChip(
-                    icon = Icons.Default.Timer,
-                    value = "${state.earnedMinutesToday}m",
-                    label = "Earned"
                 )
                 StatChip(
                     icon = Icons.Default.Check,
@@ -375,4 +393,18 @@ private fun FlagDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun UsageStat(label: String, used: Long, limit: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "${used}m / ${limit}m",
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            color = if (used >= limit) MaterialTheme.colorScheme.tertiary
+                    else MaterialTheme.colorScheme.onSurface
+        )
+        Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

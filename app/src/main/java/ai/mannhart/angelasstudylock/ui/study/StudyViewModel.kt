@@ -1,11 +1,16 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
+import ai.mannhart.angelasstudylock.util.UsageStatsHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -23,13 +28,19 @@ data class StudyState(
     val lastEarnedAmount: Int = 0,
     val isLoading: Boolean = true,
     val noQuestionsAvailable: Boolean = false,
-    val showFlagDialog: Boolean = false
+    val showFlagDialog: Boolean = false,
+    val usedTodayMinutes: Long = 0,
+    val usedThisHourMinutes: Long = 0,
+    val dailyLimit: Int = 30,
+    val hourlyLimit: Int = 15
 )
 
 @HiltViewModel
 class StudyViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val questionRepository: QuestionRepository,
-    private val usageRepository: UsageRepository
+    private val usageRepository: UsageRepository,
+    private val blockConfigRepository: BlockConfigRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StudyState())
@@ -37,6 +48,7 @@ class StudyViewModel @Inject constructor(
 
     init {
         loadInitialState()
+        startUsageStatsRefresh()
     }
 
     private fun loadInitialState() {
@@ -44,7 +56,35 @@ class StudyViewModel @Inject constructor(
             val streak = usageRepository.currentStreak.first()
             val earned = usageRepository.earnedMinutes.first()
             _state.update { it.copy(currentStreak = streak, earnedMinutesToday = earned) }
+            refreshUsageStats()
             loadNextQuestion()
+        }
+    }
+
+    private fun startUsageStatsRefresh() {
+        viewModelScope.launch {
+            while (true) {
+                refreshUsageStats()
+                delay(10_000) // refresh every 10 seconds
+            }
+        }
+    }
+
+    private suspend fun refreshUsageStats() {
+        val blockedPackages = blockConfigRepository.getBlockedPackageNamesSnapshot()
+        val todayMs = UsageStatsHelper.getTotalBlockedUsageToday(context, blockedPackages).toMillis()
+        val thisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(context, blockedPackages).toMillis()
+        val daily = blockConfigRepository.getDailyLimitForToday()
+        val hourly = blockConfigRepository.getHourlyLimitForNow()
+        val earned = usageRepository.earnedMinutes.first()
+        _state.update {
+            it.copy(
+                usedTodayMinutes = todayMs / 60_000,
+                usedThisHourMinutes = thisHourMs / 60_000,
+                dailyLimit = daily,
+                hourlyLimit = hourly,
+                earnedMinutesToday = earned
+            )
         }
     }
 
