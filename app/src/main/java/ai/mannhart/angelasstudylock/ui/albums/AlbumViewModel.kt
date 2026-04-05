@@ -63,23 +63,8 @@ class AlbumViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumsScreenState())
 
-    // Load album question counts separately to avoid N+1 in combine
-    private val _albumCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
-    val albumCounts: StateFlow<Map<Long, Int>> = _albumCounts
-
-    init {
-        viewModelScope.launch {
-            albumRepository.getAllAlbums().collect { albums ->
-                val counts = mutableMapOf<Long, Int>()
-                for (album in albums) {
-                    questionRepository.getCountByAlbumId(album.id).collect { count ->
-                        counts[album.id] = count
-                        _albumCounts.value = counts.toMap()
-                    }
-                }
-            }
-        }
-    }
+    val albumCounts: StateFlow<Map<Long, Int>> = albumRepository.getAlbumCounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _detail = MutableStateFlow(AlbumDetailState())
     val detail: StateFlow<AlbumDetailState> = _detail
@@ -117,7 +102,7 @@ class AlbumViewModel @Inject constructor(
 
     fun createAlbum(name: String) {
         viewModelScope.launch {
-            albumRepository.createAlbum(name)
+            albumRepository.getOrCreateAlbum(name)
         }
     }
 

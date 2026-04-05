@@ -27,4 +27,12 @@ interface AlbumDao {
 
     @Query("DELETE FROM albums WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT a.id, COUNT(q.id) as count FROM albums a LEFT JOIN questions q ON q.albumId = a.id GROUP BY a.id")
+    fun getAlbumCounts(): Flow<List<AlbumCount>>
 }
+
+data class AlbumCount(
+    val id: Long,
+    val count: Int
+)

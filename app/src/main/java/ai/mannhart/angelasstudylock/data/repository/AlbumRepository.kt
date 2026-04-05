@@ -4,6 +4,7 @@ import ai.mannhart.angelasstudylock.data.db.AlbumDao
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
 import ai.mannhart.angelasstudylock.data.model.Album
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -13,6 +14,9 @@ class AlbumRepository @Inject constructor(
     private val questionDao: QuestionDao
 ) {
     fun getAllAlbums(): Flow<List<Album>> = albumDao.getAll()
+
+    fun getAlbumCounts(): Flow<Map<Long, Int>> = albumDao.getAlbumCounts()
+        .map { counts -> counts.associate { it.id to it.count } }
 
     suspend fun getOrCreateAlbum(name: String): Long {
         val existing = albumDao.getByName(name)

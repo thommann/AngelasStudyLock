@@ -20,22 +20,25 @@ class QuestionRepository @Inject constructor(
         StudyStatus.MASTERED to 10
     )
 
-    suspend fun getNextQuestion(): Question? {
+    private suspend fun weightedRandomQuestion(fetch: suspend (StudyStatus) -> Question?): Question? {
         val roll = Random.nextInt(100)
         var cumulative = 0
         for ((status, weight) in weightedStatuses) {
             cumulative += weight
             if (roll < cumulative) {
-                val question = questionDao.getRandomByStatus(status)
+                val question = fetch(status)
                 if (question != null) return question
             }
         }
-        // Fallback: try all statuses in priority order
         for ((status, _) in weightedStatuses) {
-            val question = questionDao.getRandomByStatus(status)
+            val question = fetch(status)
             if (question != null) return question
         }
         return null
+    }
+
+    suspend fun getNextQuestion(): Question? = weightedRandomQuestion { status ->
+        questionDao.getRandomByStatus(status)
     }
 
     suspend fun markCorrect(question: Question) {
@@ -111,42 +114,14 @@ class QuestionRepository @Inject constructor(
 
     fun getCountByAlbumId(albumId: Long): Flow<Int> = questionDao.getCountByAlbumId(albumId)
 
-    suspend fun getNextQuestionForAlbum(albumId: Long): Question? {
-        val roll = Random.nextInt(100)
-        var cumulative = 0
-        for ((status, weight) in weightedStatuses) {
-            cumulative += weight
-            if (roll < cumulative) {
-                val question = questionDao.getRandomByStatusAndAlbum(status, albumId)
-                if (question != null) return question
-            }
-        }
-        for ((status, _) in weightedStatuses) {
-            val question = questionDao.getRandomByStatusAndAlbum(status, albumId)
-            if (question != null) return question
-        }
-        return null
+    suspend fun getNextQuestionForAlbum(albumId: Long): Question? = weightedRandomQuestion { status ->
+        questionDao.getRandomByStatusAndAlbum(status, albumId)
     }
 
-    /**
-     * Get next question for an album and all its sub-decks.
-     * E.g., studying "Biology" also includes "Biology::Chapter 1", etc.
-     */
     suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
         val prefix = "$albumName::%"
-        val roll = Random.nextInt(100)
-        var cumulative = 0
-        for ((status, weight) in weightedStatuses) {
-            cumulative += weight
-            if (roll < cumulative) {
-                val question = questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
-                if (question != null) return question
-            }
+        return weightedRandomQuestion { status ->
+            questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
         }
-        for ((status, _) in weightedStatuses) {
-            val question = questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix)
-            if (question != null) return question
-        }
-        return null
     }
 }
