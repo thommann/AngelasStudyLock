@@ -93,6 +93,10 @@ class UsagePreferences @Inject constructor(
         }
     }
 
+    suspend fun clearAll() {
+        dataStore.edit { it.clear() }
+    }
+
     suspend fun checkAndResetIfNewDay() {
         dataStore.edit { prefs ->
             val lastReset = prefs[LAST_RESET_DATE]

@@ -60,6 +60,8 @@ class UsageRepository @Inject constructor(
         usagePreferences.resetDaily()
     }
 
+    suspend fun clearAll() = usagePreferences.clearAll()
+
     suspend fun checkAndResetIfNewDay() {
         usagePreferences.checkAndResetIfNewDay()
     }

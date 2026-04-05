@@ -155,9 +155,6 @@ fun StudyScreen(
                         DropdownMenuItem(
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val allState = if (selectedCount == 0) ToggleableState.On
-                                        else if (selectedCount == state.albums.size) ToggleableState.Off
-                                        else ToggleableState.Indeterminate
                                     TriStateCheckbox(
                                         state = if (selectedCount == 0) ToggleableState.On else ToggleableState.Off,
                                         onClick = { viewModel.selectAllAlbums() }
@@ -171,14 +168,18 @@ fun StudyScreen(
 
                         // Tree with checkboxes
                         val sorted = state.albums.sortedBy { it.name.lowercase() }
+                        val childIdsMap = remember(sorted) {
+                            sorted.associate { a ->
+                                a.id to sorted.filter { it.name.startsWith("${a.name}::") }.map { it.id }.toSet()
+                            }
+                        }
                         for (album in sorted) {
                             val parts = album.name.split("::")
                             val leaf = parts.last().trim()
                             val depth = parts.size - 1
-                            // Check if this is a parent with children
-                            val children = sorted.filter { it.name.startsWith("${album.name}::") }
-                            val hasChildren = children.isNotEmpty()
-                            val childIds = children.map { it.id }.toSet() + album.id
+                            val childrenIds = childIdsMap[album.id] ?: emptySet()
+                            val hasChildren = childrenIds.isNotEmpty()
+                            val childIds = childrenIds + album.id
 
                             val toggleState = when {
                                 childIds.all { it in state.selectedAlbumIds } -> ToggleableState.On

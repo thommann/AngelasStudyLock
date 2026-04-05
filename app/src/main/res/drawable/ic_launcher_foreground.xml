@@ -4,14 +4,6 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Lock body -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M40,52 L40,46 C40,38.268 46.268,32 54,32 C61.732,32 68,38.268 68,46 L68,52"
-        android:strokeWidth="4"
-        android:strokeColor="#FFFFFF"
-        android:fillAlpha="0" />
-
     <!-- Lock shackle (the U shape on top) -->
     <path
         android:pathData="M42,52 L42,46 C42,39.373 47.373,34 54,34 C60.627,34 66,39.373 66,46 L66,52"

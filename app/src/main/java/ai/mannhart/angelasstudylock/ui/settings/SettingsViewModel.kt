@@ -292,7 +292,9 @@ class SettingsViewModel @Inject constructor(
 
     fun factoryReset() {
         viewModelScope.launch {
+            AppMonitorService.stop(context)
             database.clearAllTables()
+            usageRepository.clearAll()
             _uiState.value = SettingsState()
         }
     }
