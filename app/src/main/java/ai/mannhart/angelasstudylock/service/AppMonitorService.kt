@@ -119,9 +119,15 @@ class AppMonitorService : Service() {
     private suspend fun checkForegroundApp() {
         val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
+        // Always fetch current limits and earned minutes for the notification
+        val dailyLimit = blockConfigRepository.getDailyLimitForToday()
+        val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
+        val earnedMinutes = usagePreferences.earnedMinutes.first()
+
         // No foreground app detected
         if (foregroundPkg == null) {
-            updateNotification("StudyLock Active", "Monitoring app usage")
+            updateNotification("StudyLock Active",
+                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -129,7 +135,8 @@ class AppMonitorService : Service() {
         if (foregroundPkg == packageName) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
-            updateNotification("StudyLock Active", "Monitoring app usage")
+            updateNotification("StudyLock Active",
+                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -137,7 +144,8 @@ class AppMonitorService : Service() {
         if (foregroundPkg !in blockedPackages) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
-            updateNotification("StudyLock Active", "Monitoring app usage")
+            updateNotification("StudyLock Active",
+                "Daily: —/${dailyLimit}m | Hourly: —/${hourlyLimit}m | Earned: ${earnedMinutes}m")
             return
         }
 
@@ -172,9 +180,7 @@ class AppMonitorService : Service() {
         val usedMinutesToday = (recordedToday.toMillis() + activeSessionMs) / 60_000
         val usedMinutesThisHour = (recordedThisHour.toMillis() + activeSessionMs) / 60_000
 
-        val dailyLimit = blockConfigRepository.getDailyLimitForToday()
-        val hourlyLimit = blockConfigRepository.getHourlyLimitForNow()
-        val earnedMinutes = usagePreferences.earnedMinutes.first()
+        // dailyLimit, hourlyLimit, earnedMinutes already fetched above
 
         val dailyExceeded = usedMinutesToday >= dailyLimit
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
