@@ -42,10 +42,10 @@ class StudyStatusTest {
     }
 
     @Test
-    fun `WRONG has highest draw priority (lowest number)`() {
+    fun `NEVER_ASKED has highest draw priority (lowest number)`() {
         val studyStatuses = StudyStatus.entries.filter { it != StudyStatus.FLAGGED }
         val highest = studyStatuses.minByOrNull { it.drawPriority }
-        assertEquals(StudyStatus.WRONG, highest)
+        assertEquals(StudyStatus.NEVER_ASKED, highest)
     }
 
     @Test
