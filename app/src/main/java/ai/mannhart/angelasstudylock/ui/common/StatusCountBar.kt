@@ -18,7 +18,8 @@ import ai.mannhart.angelasstudylock.data.model.StudyStatus
 @Composable
 fun StatusCountBar(
     counts: Map<StudyStatus, Int>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = false
 ) {
     Row(
         modifier = modifier,
@@ -29,13 +30,13 @@ fun StatusCountBar(
             .filter { it != StudyStatus.FLAGGED }
             .sortedBy { it.drawPriority }
             .forEach { status ->
-                StatusChip(status = status, count = counts[status] ?: 0)
+                StatusChip(status = status, count = counts[status] ?: 0, showLabel = showLabels)
             }
     }
 }
 
 @Composable
-private fun StatusChip(status: StudyStatus, count: Int) {
+private fun StatusChip(status: StudyStatus, count: Int, showLabel: Boolean = false) {
     val bgColor = when (status) {
         StudyStatus.NEVER_ASKED -> MaterialTheme.colorScheme.surfaceVariant
         StudyStatus.WRONG -> MaterialTheme.colorScheme.tertiaryContainer
@@ -55,7 +56,7 @@ private fun StatusChip(status: StudyStatus, count: Int) {
         shape = RoundedCornerShape(6.dp)
     ) {
         Text(
-            text = "$count",
+            text = if (showLabel) "${status.displayName} $count" else "$count",
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

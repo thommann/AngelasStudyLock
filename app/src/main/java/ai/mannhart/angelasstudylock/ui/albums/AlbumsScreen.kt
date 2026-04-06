@@ -205,7 +205,7 @@ private fun AlbumOverview(
             )
             if (state.globalStatusCounts.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusCountBar(counts = state.globalStatusCounts)
+                StatusCountBar(counts = state.globalStatusCounts, showLabels = true)
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
