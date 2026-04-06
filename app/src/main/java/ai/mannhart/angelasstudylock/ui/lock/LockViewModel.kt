@@ -178,22 +178,29 @@ class LockViewModel @Inject constructor(
 
     // Limits
     fun setDailyLimit(dayOfWeek: Int, minutes: Int) {
+        if (_uiState.value.anyLimitReached) return
         viewModelScope.launch { blockConfigRepository.setDailyLimit(dayOfWeek, minutes) }
     }
 
     fun setHourlyLimit(dayOfWeek: Int, minutes: Int) {
+        if (_uiState.value.anyLimitReached) return
         viewModelScope.launch { blockConfigRepository.setHourlyLimit(dayOfWeek, minutes) }
     }
 
     // Schedule
-    fun showScheduleEditor() { _uiState.update { it.copy(showScheduleEditor = true) } }
+    fun showScheduleEditor() {
+        if (_uiState.value.anyLimitReached) return
+        _uiState.update { it.copy(showScheduleEditor = true) }
+    }
     fun dismissScheduleEditor() { _uiState.update { it.copy(showScheduleEditor = false) } }
 
     fun addScheduleEntry(entry: BlockScheduleEntry) {
+        if (_uiState.value.anyLimitReached) return
         viewModelScope.launch { blockConfigRepository.addScheduleEntry(entry) }
     }
 
     fun deleteScheduleEntry(id: Long) {
+        if (_uiState.value.anyLimitReached) return
         viewModelScope.launch { blockConfigRepository.deleteScheduleEntry(id) }
     }
 

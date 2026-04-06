@@ -178,12 +178,19 @@ fun LockScreen(
             item {
                 SectionCard(title = "Daily Screen Time Limits") {
                     Text("Minutes per day for blocked apps (resets at 03:00)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (uiState.anyLimitReached) {
+                        Text(
+                            text = "Cannot edit while a limit is reached",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                     dayNames.forEachIndexed { index, name ->
                         val dayOfWeek = index + 1
                         val current = state.dailyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutes ?: 30
-                        LimitRow(label = name, value = current, onValueChange = { viewModel.setDailyLimit(dayOfWeek, it) })
+                        LimitRow(label = name, value = current, onValueChange = { viewModel.setDailyLimit(dayOfWeek, it) }, enabled = !uiState.anyLimitReached)
                     }
                 }
             }
@@ -192,12 +199,19 @@ fun LockScreen(
             item {
                 SectionCard(title = "Hourly Limits") {
                     Text("Minutes per hour for blocked apps", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (uiState.anyLimitReached) {
+                        Text(
+                            text = "Cannot edit while a limit is reached",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                     dayNames.forEachIndexed { index, name ->
                         val dayOfWeek = index + 1
                         val current = state.hourlyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutesPerHour ?: 15
-                        LimitRow(label = name, value = current, onValueChange = { viewModel.setHourlyLimit(dayOfWeek, it) })
+                        LimitRow(label = name, value = current, onValueChange = { viewModel.setHourlyLimit(dayOfWeek, it) }, enabled = !uiState.anyLimitReached)
                     }
                 }
             }
@@ -206,6 +220,13 @@ fun LockScreen(
             item {
                 SectionCard(title = "Block Schedule") {
                     Text("Time ranges when apps are always blocked", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (uiState.anyLimitReached) {
+                        Text(
+                            text = "Cannot edit while a limit is reached",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     if (state.scheduleEntries.isNotEmpty()) {
                         val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -218,7 +239,7 @@ fun LockScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.showScheduleEditor() }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { viewModel.showScheduleEditor() }, modifier = Modifier.fillMaxWidth(), enabled = !uiState.anyLimitReached) {
                         Text("Edit Schedule")
                     }
                 }
@@ -284,7 +305,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, suffix: String = "min") {
+private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, suffix: String = "min", enabled: Boolean = true) {
     var textValue by remember(value) { mutableStateOf(value.toString()) }
     var isEditing by remember { mutableStateOf(false) }
 
@@ -307,7 +328,8 @@ private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, su
                 },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
-            suffix = if (suffix.isNotEmpty()) {{ Text(suffix) }} else null
+            suffix = if (suffix.isNotEmpty()) {{ Text(suffix) }} else null,
+            enabled = enabled
         )
     }
 }
