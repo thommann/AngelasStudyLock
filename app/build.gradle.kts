@@ -21,8 +21,8 @@ android {
         applicationId = "ai.mannhart.angelasstudylock"
         minSdk = 36
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (findProperty("versionCode") as? String)?.toIntOrNull() ?: 1
+        versionName = (findProperty("versionName") as? String) ?: "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -30,14 +30,23 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release-keystore.jks")
-            val localPropsFile = rootProject.file("local.properties")
-            if (localPropsFile.exists()) {
-                val props = Properties()
-                localPropsFile.inputStream().use(props::load)
-                storePassword = props.getProperty("RELEASE_STORE_PASSWORD", "")
-                keyPassword = props.getProperty("RELEASE_KEY_PASSWORD", "")
-            }
             keyAlias = "release"
+
+            val envStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
+            val envKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+
+            if (envStorePassword != null) {
+                storePassword = envStorePassword
+                keyPassword = envKeyPassword ?: envStorePassword
+            } else {
+                val localPropsFile = rootProject.file("local.properties")
+                if (localPropsFile.exists()) {
+                    val props = Properties()
+                    localPropsFile.inputStream().use(props::load)
+                    storePassword = props.getProperty("RELEASE_STORE_PASSWORD", "")
+                    keyPassword = props.getProperty("RELEASE_KEY_PASSWORD", "")
+                }
+            }
         }
     }
 

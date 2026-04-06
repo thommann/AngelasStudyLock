@@ -13,18 +13,35 @@ Angela's Study Lock is an Android app that manages screen time based on study ac
 ./gradlew connectedAndroidTest   # instrumented tests
 ```
 
-## Distribution
+## CI/CD
 
-Releases go through **Firebase App Distribution** using the Firebase CLI (the Gradle plugin is incompatible with AGP 9.x).
+GitHub Actions workflows in `.github/workflows/`:
+
+- **ci.yml** — Runs unit tests on push/PR to main
+- **release.yml** — Builds signed APK and distributes via Firebase App Distribution
+  - Triggers: manual (`workflow_dispatch`) or tag push (`v*`)
+  - Version is derived from tag name; versionCode from run number
+  - Firebase auth: `FIREBASE_SERVICE_ACCOUNT` secret (GCP service account JSON)
+
+### Creating a release
 
 ```bash
-firebase appdistribution:distribute \
-  app/build/outputs/apk/release/app-release.apk \
-  --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
-  --groups "all-testers"
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-Firebase project: `angelasstudylock`
+Or trigger manually from the Actions tab with optional release notes and version name.
+
+### Required GitHub Secrets
+
+- `RELEASE_KEYSTORE_BASE64` — base64-encoded release keystore
+- `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_PASSWORD` — keystore passwords
+- `GOOGLE_SERVICES_JSON` — Firebase config JSON
+- `FIREBASE_SERVICE_ACCOUNT` — GCP service account JSON key
+
+### Firebase project
+
+Project: `angelasstudylock` — the Gradle plugin is incompatible with AGP 9.x, so distribution uses the Firebase CLI.
 
 ## Key files
 
