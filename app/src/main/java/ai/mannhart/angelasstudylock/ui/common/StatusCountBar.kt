@@ -25,11 +25,11 @@ fun StatusCountBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        counts.entries
-            .filter { it.value > 0 }
-            .sortedBy { it.key.drawPriority }
-            .forEach { (status, count) ->
-                StatusChip(status = status, count = count)
+        StudyStatus.entries
+            .filter { it != StudyStatus.FLAGGED }
+            .sortedBy { it.drawPriority }
+            .forEach { status ->
+                StatusChip(status = status, count = counts[status] ?: 0)
             }
     }
 }

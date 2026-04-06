@@ -119,8 +119,10 @@ fun StudyScreen(
                                 text = filterLabel,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.weight(1f))
+                            StatusCountBar(counts = state.statusCounts)
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (state.showAlbumFilter) "\u25B4" else "\u25BE",
                                 fontSize = 14.sp,
@@ -193,20 +195,6 @@ fun StudyScreen(
                             )
                         }
                     }
-                }
-            }
-
-            if (state.statusCounts.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    StatusCountBar(
-                        counts = state.statusCounts,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
                 }
             }
 
