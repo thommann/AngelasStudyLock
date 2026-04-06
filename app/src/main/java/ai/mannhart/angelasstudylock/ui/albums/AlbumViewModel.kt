@@ -193,6 +193,12 @@ class AlbumViewModel @Inject constructor(
         }
     }
 
+    fun updateQuestion(question: Question) {
+        viewModelScope.launch {
+            questionRepository.updateQuestion(question)
+        }
+    }
+
     fun deleteAllQuestions() {
         viewModelScope.launch {
             questionRepository.deleteAllQuestions()

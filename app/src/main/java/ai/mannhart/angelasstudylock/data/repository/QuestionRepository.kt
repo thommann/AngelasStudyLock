@@ -105,6 +105,8 @@ class QuestionRepository @Inject constructor(
 
     fun getAll(): Flow<List<Question>> = questionDao.getAll()
 
+    suspend fun updateQuestion(question: Question) = questionDao.update(question)
+
     suspend fun insertQuestions(questions: List<Question>) = questionDao.insertAll(questions)
 
     suspend fun insertQuestion(question: Question) = questionDao.insert(question)

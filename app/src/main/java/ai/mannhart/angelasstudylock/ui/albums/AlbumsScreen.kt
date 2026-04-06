@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.ExpandMore
@@ -519,6 +520,7 @@ private fun AlbumDetailView(
     }
     var showOverflow by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var editingQuestion by remember { mutableStateOf<Question?>(null) }
 
     Column(
         modifier = Modifier
@@ -592,6 +594,7 @@ private fun AlbumDetailView(
                         question = question,
                         showUnflag = target is AlbumDetailTarget.Flagged,
                         onUnflag = { viewModel.unflagQuestion(question) },
+                        onEdit = { editingQuestion = question },
                         onDelete = { viewModel.deleteQuestion(question.id) }
                     )
                 }
@@ -661,6 +664,66 @@ private fun AlbumDetailView(
             }
         )
     }
+
+    editingQuestion?.let { question ->
+        QuestionEditDialog(
+            question = question,
+            onDismiss = { editingQuestion = null },
+            onConfirm = { questionText, answerText ->
+                viewModel.updateQuestion(question.copy(questionText = questionText, answerText = answerText))
+                editingQuestion = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun QuestionEditDialog(
+    question: Question,
+    onDismiss: () -> Unit,
+    onConfirm: (questionText: String, answerText: String) -> Unit
+) {
+    var questionText by remember { mutableStateOf(question.questionText) }
+    var answerText by remember { mutableStateOf(question.answerText) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Question") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = questionText,
+                    onValueChange = { questionText = it },
+                    label = { Text("Question") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 6
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = answerText,
+                    onValueChange = { answerText = it },
+                    label = { Text("Answer") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 6
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(questionText, answerText) },
+                enabled = questionText.isNotBlank() && answerText.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
@@ -668,6 +731,7 @@ private fun QuestionCard(
     question: Question,
     showUnflag: Boolean,
     onUnflag: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
@@ -732,6 +796,13 @@ private fun QuestionCard(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
