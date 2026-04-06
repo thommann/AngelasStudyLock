@@ -242,7 +242,7 @@ class AppMonitorService : Service() {
             ).toString()
         } catch (_: Exception) { pkg }
 
-        val activeStats = "\uD83D\uDD52 Today: ${usedMinutesToday}m / ${dailyLimit}m\n\u23F3 This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
+        var usingEarnedTime = false
 
         when {
             // Schedule block — always block, earned minutes don't help
@@ -287,6 +287,7 @@ class AppMonitorService : Service() {
                 }
 
                 mainHandler.post { overlayManager?.hideBlockScreen() }
+                usingEarnedTime = true
             }
 
             // Limit exceeded, no earned minutes — block
@@ -311,6 +312,9 @@ class AppMonitorService : Service() {
             }
         }
 
+        val earnedLine = "\u2B50 Earned: +${earnedMinutes}m"
+        val usingLine = if (usingEarnedTime) "\n\u23F1\uFE0F Using earned time" else ""
+        val activeStats = "\uD83D\uDD52 Today: ${usedMinutesToday}m / ${dailyLimit}m\n\u23F3 This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\n$earnedLine$usingLine"
         updateNotification("StudyLock Active \u2014 $appName", activeStats)
     }
 
