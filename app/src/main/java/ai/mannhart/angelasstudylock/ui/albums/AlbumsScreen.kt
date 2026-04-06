@@ -81,6 +81,16 @@ fun AlbumsScreen(
     val albumStatusCounts by viewModel.albumStatusCounts.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     val rewardState by viewModel.rewardState.collectAsStateWithLifecycle()
+    var selectedStatuses by remember {
+        mutableStateOf(StudyStatus.entries.filter { it != StudyStatus.FLAGGED }.toSet())
+    }
+    val onToggleStatus: (StudyStatus) -> Unit = { status ->
+        selectedStatuses = if (status in selectedStatuses) {
+            selectedStatuses - status
+        } else {
+            selectedStatuses + status
+        }
+    }
 
     if (importState.showImportScreen) {
         BackHandler { viewModel.dismissQuestionImport() }
@@ -104,7 +114,9 @@ fun AlbumsScreen(
             BackHandler { viewModel.clearSelection() }
             AlbumDetailView(
                 detail = detail,
-                viewModel = viewModel
+                viewModel = viewModel,
+                selectedStatuses = selectedStatuses,
+                onToggleStatus = onToggleStatus
             )
         } else {
             AlbumOverview(
@@ -113,7 +125,9 @@ fun AlbumsScreen(
                 albumStatusCounts = albumStatusCounts,
                 importState = importState,
                 rewardState = rewardState,
-                viewModel = viewModel
+                viewModel = viewModel,
+                selectedStatuses = selectedStatuses,
+                onToggleStatus = onToggleStatus
             )
         }
     }
@@ -170,6 +184,21 @@ private fun buildTree(
     return buildLevel(infos, 0)
 }
 
+private fun filterTree(nodes: List<TreeNode>, selectedStatuses: Set<StudyStatus>): List<TreeNode> {
+    return nodes.mapNotNull { node ->
+        val filteredChildren = filterTree(node.children, selectedStatuses)
+        val filteredOwnCount = node.ownStatusCounts.entries
+            .filter { it.key in selectedStatuses }
+            .sumOf { it.value }
+        val filteredNode = node.copy(
+            ownCount = filteredOwnCount,
+            children = filteredChildren,
+            ownStatusCounts = node.ownStatusCounts.filterKeys { it in selectedStatuses }
+        )
+        if (filteredNode.totalCount > 0) filteredNode else null
+    }
+}
+
 @Composable
 private fun AlbumOverview(
     state: AlbumsScreenState,
@@ -177,11 +206,25 @@ private fun AlbumOverview(
     albumStatusCounts: Map<Long?, Map<StudyStatus, Int>>,
     importState: AlbumViewModel.ImportState,
     rewardState: AlbumViewModel.RewardConfig,
-    viewModel: AlbumViewModel
+    viewModel: AlbumViewModel,
+    selectedStatuses: Set<StudyStatus>,
+    onToggleStatus: (StudyStatus) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     val tree = remember(state.albums, albumCounts, albumStatusCounts) {
         buildTree(state.albums, albumCounts, albumStatusCounts)
+    }
+    val filteredTree = remember(tree, selectedStatuses) {
+        filterTree(tree, selectedStatuses)
+    }
+    val filteredTotalCount = remember(state.globalStatusCounts, selectedStatuses) {
+        state.globalStatusCounts.entries
+            .filter { it.key in selectedStatuses }
+            .sumOf { it.value }
+    }
+    val filteredUncategorizedCount = remember(albumStatusCounts, selectedStatuses) {
+        val uncatCounts = albumStatusCounts[null] ?: emptyMap()
+        uncatCounts.entries.filter { it.key in selectedStatuses }.sumOf { it.value }
     }
 
     LazyColumn(
@@ -199,13 +242,18 @@ private fun AlbumOverview(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "${state.totalCount} questions total",
+                text = "${filteredTotalCount} questions total",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp
             )
             if (state.globalStatusCounts.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                StatusCountBar(counts = state.globalStatusCounts, showLabels = true)
+                StatusCountBar(
+                    counts = state.globalStatusCounts,
+                    showLabels = true,
+                    selectedStatuses = selectedStatuses,
+                    onToggleStatus = onToggleStatus
+                )
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -222,15 +270,15 @@ private fun AlbumOverview(
             }
         }
 
-        renderTree(tree, 0)
+        renderTree(filteredTree, 0)
 
-        if (state.uncategorizedCount > 0) {
+        if (filteredUncategorizedCount > 0) {
             item {
                 AlbumCard(
                     displayName = "Uncategorized",
                     fullName = "Uncategorized",
-                    count = state.uncategorizedCount,
-                    statusCounts = albumStatusCounts[null] ?: emptyMap(),
+                    count = filteredUncategorizedCount,
+                    statusCounts = (albumStatusCounts[null] ?: emptyMap()).filterKeys { it in selectedStatuses },
                     depth = 0,
                     onClick = { viewModel.selectUncategorized() }
                 )
@@ -510,7 +558,9 @@ private fun AlbumCard(
 @Composable
 private fun AlbumDetailView(
     detail: AlbumDetailState,
-    viewModel: AlbumViewModel
+    viewModel: AlbumViewModel,
+    selectedStatuses: Set<StudyStatus>,
+    onToggleStatus: (StudyStatus) -> Unit
 ) {
     val target = detail.target ?: return
     val title = when (target) {
@@ -539,7 +589,7 @@ private fun AlbumDetailView(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${detail.questions.size} questions",
+                    text = "${detail.questions.count { it.studyStatus in selectedStatuses }} questions",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -579,9 +629,29 @@ private fun AlbumDetailView(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        if (detail.questions.isEmpty()) {
+        val detailStatusCounts = remember(detail.questions) {
+            detail.questions
+                .filter { !it.isFlagged }
+                .groupBy { it.studyStatus }
+                .mapValues { it.value.size }
+        }
+        if (detailStatusCounts.isNotEmpty()) {
+            StatusCountBar(
+                counts = detailStatusCounts,
+                showLabels = true,
+                selectedStatuses = selectedStatuses,
+                onToggleStatus = onToggleStatus
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        val filteredQuestions = remember(detail.questions, selectedStatuses) {
+            detail.questions.filter { it.studyStatus in selectedStatuses }
+        }
+
+        if (filteredQuestions.isEmpty()) {
             Text(
                 text = "No questions",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -589,7 +659,7 @@ private fun AlbumDetailView(
             )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(detail.questions, key = { it.id }) { question ->
+                items(filteredQuestions, key = { it.id }) { question ->
                     QuestionCard(
                         question = question,
                         showUnflag = target is AlbumDetailTarget.Flagged,
