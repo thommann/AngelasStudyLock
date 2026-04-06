@@ -14,15 +14,21 @@ object UsageStatsHelper {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val now = System.currentTimeMillis()
 
-        // Query events in the last 60 seconds, take the most recent ACTIVITY_RESUMED
-        val events = usm.queryEvents(now - 60_000, now)
+        // Query events in the last 10 minutes so we catch the ACTIVITY_RESUMED event
+        // even when the user stays in the same app for a long time (the event fires once
+        // on launch and would slide out of a short window).  Track ACTIVITY_PAUSED too
+        // so we know when an app is no longer in the foreground.
+        val events = usm.queryEvents(now - 600_000, now)
         val event = UsageEvents.Event()
         var foreground: String? = null
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-                foreground = event.packageName
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    if (event.packageName == foreground) foreground = null
+                }
             }
         }
         if (foreground != null) return foreground

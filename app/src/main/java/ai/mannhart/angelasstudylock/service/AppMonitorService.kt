@@ -140,7 +140,7 @@ class AppMonitorService : Service() {
 
     private suspend fun checkForegroundApp() {
         refreshCacheIfNeeded()
-        val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
+        var foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
         val dailyLimit = cachedDailyLimit
         val hourlyLimit = cachedHourlyLimit
@@ -150,21 +150,27 @@ class AppMonitorService : Service() {
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
         val idleStats = "\uD83D\uDD52 Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m\n\u23F3 This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
 
-        // No foreground app detected
+        // No foreground app detected — if we're already tracking a blocked app,
+        // assume it's still active (detection gap due to UsageStatsManager window)
         if (foregroundPkg == null) {
-            updateNotification("StudyLock Active", idleStats)
-            return
+            if (trackedPackage != null && trackedPackage in blockedPackages) {
+                foregroundPkg = trackedPackage
+            } else {
+                updateNotification("StudyLock Active", idleStats)
+                return
+            }
         }
+        val pkg = foregroundPkg!!
 
         // Don't block ourselves
-        if (foregroundPkg == packageName) {
+        if (pkg == packageName) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active", idleStats)
             return
         }
 
-        if (foregroundPkg !in blockedPackages) {
+        if (pkg !in blockedPackages) {
             resetTracking()
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active", idleStats)
@@ -177,8 +183,8 @@ class AppMonitorService : Service() {
         val isOverlayShowing = overlayManager?.isShowing() == true
 
         // Track session time, but freeze when overlay is showing
-        if (trackedPackage != foregroundPkg) {
-            trackedPackage = foregroundPkg
+        if (trackedPackage != pkg) {
+            trackedPackage = pkg
             trackedSinceMs = now
             accumulatedBeforeScreenOff = 0L
             resetConsumption()
@@ -220,7 +226,7 @@ class AppMonitorService : Service() {
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
         val anyLimitExceeded = dailyExceeded || hourlyExceeded
 
-        Log.d(TAG, "pkg=$foregroundPkg session=${activeSessionMs/1000}s " +
+        Log.d(TAG, "pkg=$pkg session=${activeSessionMs/1000}s " +
                 "today=${usedMinutesToday}m/${dailyLimit}m " +
                 "hour=${usedMinutesThisHour}m/${hourlyLimit}m " +
                 "earned=${earnedMinutes}m consuming=${consumptionStartMs > 0} " +
@@ -232,9 +238,9 @@ class AppMonitorService : Service() {
 
         val appName = try {
             packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(foregroundPkg, 0)
+                packageManager.getApplicationInfo(pkg, 0)
             ).toString()
-        } catch (_: Exception) { foregroundPkg }
+        } catch (_: Exception) { pkg }
 
         when {
             // Schedule block — always block, earned minutes don't help
@@ -248,7 +254,7 @@ class AppMonitorService : Service() {
                 val reason = "Blocked by schedule"
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
-                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
+                        pkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
@@ -315,7 +321,7 @@ class AppMonitorService : Service() {
                 }
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
-                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
+                        pkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
