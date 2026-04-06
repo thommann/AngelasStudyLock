@@ -242,6 +242,8 @@ class AppMonitorService : Service() {
             ).toString()
         } catch (_: Exception) { pkg }
 
+        val activeStats = "\uD83D\uDD52 Today: ${usedMinutesToday}m / ${dailyLimit}m\n\u23F3 This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
+
         when {
             // Schedule block — always block, earned minutes don't help
             inBlockWindow -> {
@@ -258,10 +260,6 @@ class AppMonitorService : Service() {
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
-                updateNotification(
-                    "$appName blocked — schedule",
-                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m"
-                )
             }
 
             // Within all limits — allow freely
@@ -269,10 +267,6 @@ class AppMonitorService : Service() {
                 resetConsumption()
                 resetFrozenUsage()
                 mainHandler.post { overlayManager?.hideBlockScreen() }
-                updateNotification(
-                    "$appName — all apps: ${usedMinutesThisHour}m / ${hourlyLimit}m this hour",
-                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${earnedMinutes}m available"
-                )
             }
 
             // Limit exceeded but earned minutes available — allow, consume
@@ -293,17 +287,6 @@ class AppMonitorService : Service() {
                 }
 
                 mainHandler.post { overlayManager?.hideBlockScreen() }
-
-                val limitType = when {
-                    hourlyExceeded && dailyExceeded -> "hourly + daily limit"
-                    hourlyExceeded -> "hourly limit"
-                    else -> "daily limit"
-                }
-                val remaining = earnedMinutes // already read above, will update next cycle
-                updateNotification(
-                    "$appName — using earned time",
-                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: ${remaining}m remaining ($limitType exceeded)"
-                )
             }
 
             // Limit exceeded, no earned minutes — block
@@ -325,12 +308,10 @@ class AppMonitorService : Service() {
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
-                updateNotification(
-                    "$appName blocked — limit reached",
-                    "All apps today: ${usedMinutesToday}m / ${dailyLimit}m | This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\nEarned: 0m — study to earn more"
-                )
             }
         }
+
+        updateNotification("StudyLock Active \u2014 $appName", activeStats)
     }
 
     private fun freezeSessionTimer(now: Long) {
