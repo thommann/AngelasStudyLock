@@ -94,9 +94,21 @@ interface QuestionDao {
 
     @Query("SELECT COUNT(*) FROM questions WHERE isFlagged = 0 AND albumBucket != 'FLAGGED' AND albumId IN (:albumIds)")
     suspend fun getStudyableCountForAlbums(albumIds: List<Long>): Int
+
+    @Query("SELECT albumId, albumBucket, COUNT(*) as count FROM questions WHERE isFlagged = 0 GROUP BY albumId, albumBucket")
+    fun getAlbumStatusCounts(): Flow<List<AlbumStatusCount>>
+
+    @Query("SELECT albumBucket, COUNT(*) as count FROM questions WHERE isFlagged = 0 AND albumId IN (:albumIds) GROUP BY albumBucket")
+    fun getStatusCountsForAlbums(albumIds: List<Long>): Flow<List<StatusCount>>
 }
 
 data class StatusCount(
+    @ColumnInfo(name = "albumBucket") val studyStatus: StudyStatus,
+    val count: Int
+)
+
+data class AlbumStatusCount(
+    val albumId: Long?,
     @ColumnInfo(name = "albumBucket") val studyStatus: StudyStatus,
     val count: Int
 )

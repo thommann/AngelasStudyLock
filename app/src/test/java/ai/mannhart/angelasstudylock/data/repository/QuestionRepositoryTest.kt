@@ -1,6 +1,7 @@
 package ai.mannhart.angelasstudylock.data.repository
 
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
+import ai.mannhart.angelasstudylock.data.db.AlbumStatusCount
 import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
@@ -263,5 +264,21 @@ class FakeQuestionDao : QuestionDao {
 
     override suspend fun getStudyableCountForAlbums(albumIds: List<Long>): Int {
         return allQuestions.count { !it.isFlagged && it.studyStatus != StudyStatus.FLAGGED && it.albumId in albumIds }
+    }
+
+    override fun getAlbumStatusCounts(): Flow<List<AlbumStatusCount>> {
+        return flowOf(
+            allQuestions.filter { !it.isFlagged }
+                .groupBy { it.albumId to it.studyStatus }
+                .map { (key, list) -> AlbumStatusCount(key.first, key.second, list.size) }
+        )
+    }
+
+    override fun getStatusCountsForAlbums(albumIds: List<Long>): Flow<List<StatusCount>> {
+        return flowOf(
+            allQuestions.filter { !it.isFlagged && it.albumId in albumIds }
+                .groupBy { it.studyStatus }
+                .map { (status, list) -> StatusCount(status, list.size) }
+        )
     }
 }

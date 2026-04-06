@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
@@ -15,7 +16,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -38,7 +42,8 @@ data class StudyState(
     val hourlyLimit: Int = 15,
     val albums: List<Album> = emptyList(),
     val selectedAlbumIds: Set<Long> = emptySet(),
-    val showAlbumFilter: Boolean = false
+    val showAlbumFilter: Boolean = false,
+    val statusCounts: Map<StudyStatus, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -57,6 +62,27 @@ class StudyViewModel @Inject constructor(
         loadInitialState()
         startUsageStatsRefresh()
         loadAlbums()
+        collectStatusCounts()
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun collectStatusCounts() {
+        viewModelScope.launch {
+            _state.map { it.selectedAlbumIds }
+                .distinctUntilChanged()
+                .flatMapLatest { selectedIds ->
+                    if (selectedIds.isEmpty()) {
+                        questionRepository.getStatusCounts()
+                    } else {
+                        questionRepository.getStatusCountsForAlbums(selectedIds.toList())
+                    }
+                }
+                .collect { statusCounts ->
+                    _state.update { it.copy(
+                        statusCounts = statusCounts.associate { sc -> sc.studyStatus to sc.count }
+                    ) }
+                }
+        }
     }
 
     private fun loadAlbums() {

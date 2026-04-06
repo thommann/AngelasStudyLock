@@ -1,6 +1,7 @@
 package ai.mannhart.angelasstudylock.data.repository
 
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
+import ai.mannhart.angelasstudylock.data.db.AlbumStatusCount
 import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
@@ -9,18 +10,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.random.Random
 
 @Singleton
 class QuestionRepository @Inject constructor(
     private val questionDao: QuestionDao,
     private val usagePreferences: UsagePreferences
 ) {
-    private val weightedStatuses = listOf(
-        StudyStatus.WRONG to 45,
-        StudyStatus.NEVER_ASKED to 25,
-        StudyStatus.CORRECT_ONCE to 20,
-        StudyStatus.MASTERED to 10
+    private val priorityStatuses = listOf(
+        StudyStatus.NEVER_ASKED,
+        StudyStatus.WRONG,
+        StudyStatus.CORRECT_ONCE,
+        StudyStatus.MASTERED
     )
 
     private suspend fun getCutoff(status: StudyStatus): Long {
@@ -33,24 +33,15 @@ class QuestionRepository @Inject constructor(
         return now - cooldownMs
     }
 
-    private suspend fun weightedRandomQuestion(fetch: suspend (StudyStatus, Long) -> Question?): Question? {
-        val roll = Random.nextInt(100)
-        var cumulative = 0
-        for ((status, weight) in weightedStatuses) {
-            cumulative += weight
-            if (roll < cumulative) {
-                val question = fetch(status, getCutoff(status))
-                if (question != null) return question
-            }
-        }
-        for ((status, _) in weightedStatuses) {
+    private suspend fun priorityQuestion(fetch: suspend (StudyStatus, Long) -> Question?): Question? {
+        for (status in priorityStatuses) {
             val question = fetch(status, getCutoff(status))
             if (question != null) return question
         }
         return null
     }
 
-    suspend fun getNextQuestion(): Question? = weightedRandomQuestion { status, cutoff ->
+    suspend fun getNextQuestion(): Question? = priorityQuestion { status, cutoff ->
         questionDao.getRandomByStatus(status, cutoff)
     }
 
@@ -103,6 +94,11 @@ class QuestionRepository @Inject constructor(
 
     fun getStatusCounts(): Flow<List<StatusCount>> = questionDao.getStatusCounts()
 
+    fun getAlbumStatusCounts(): Flow<List<AlbumStatusCount>> = questionDao.getAlbumStatusCounts()
+
+    fun getStatusCountsForAlbums(albumIds: List<Long>): Flow<List<StatusCount>> =
+        questionDao.getStatusCountsForAlbums(albumIds)
+
     fun getTotalCount(): Flow<Int> = questionDao.getTotalCount()
 
     fun getFlaggedCount(): Flow<Int> = questionDao.getFlaggedCount()
@@ -127,11 +123,11 @@ class QuestionRepository @Inject constructor(
 
     fun getCountByAlbumId(albumId: Long): Flow<Int> = questionDao.getCountByAlbumId(albumId)
 
-    suspend fun getNextQuestionForAlbum(albumId: Long): Question? = weightedRandomQuestion { status, cutoff ->
+    suspend fun getNextQuestionForAlbum(albumId: Long): Question? = priorityQuestion { status, cutoff ->
         questionDao.getRandomByStatusAndAlbum(status, albumId, cutoff)
     }
 
-    suspend fun getNextQuestionForAlbums(albumIds: List<Long>): Question? = weightedRandomQuestion { status, cutoff ->
+    suspend fun getNextQuestionForAlbums(albumIds: List<Long>): Question? = priorityQuestion { status, cutoff ->
         questionDao.getRandomByStatusAndAlbumIds(status, albumIds, cutoff)
     }
 
@@ -142,7 +138,7 @@ class QuestionRepository @Inject constructor(
 
     suspend fun getNextQuestionForAlbumTree(albumId: Long, albumName: String): Question? {
         val prefix = "$albumName::%"
-        return weightedRandomQuestion { status, cutoff ->
+        return priorityQuestion { status, cutoff ->
             questionDao.getRandomByStatusAndAlbumTree(status, albumId, prefix, cutoff)
         }
     }

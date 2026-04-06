@@ -8,6 +8,7 @@ import android.net.Uri
 import ai.mannhart.angelasstudylock.service.AppMonitorService
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.repository.AlbumRepository
 import ai.mannhart.angelasstudylock.data.repository.QuestionRepository
 import ai.mannhart.angelasstudylock.data.repository.UsageRepository
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,6 +31,7 @@ data class AlbumsScreenState(
     val uncategorizedCount: Int = 0,
     val totalCount: Int = 0,
     val flaggedCount: Int = 0,
+    val globalStatusCounts: Map<StudyStatus, Int> = emptyMap(),
 )
 
 sealed class AlbumDetailTarget {
@@ -57,17 +60,36 @@ class AlbumViewModel @Inject constructor(
         questionRepository.getTotalCount(),
         questionRepository.getUncategorizedCount(),
         questionRepository.getFlaggedCount(),
-    ) { albums, total, uncategorized, flagged ->
+        questionRepository.getStatusCounts(),
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val albums = values[0] as List<Album>
+        val total = values[1] as Int
+        val uncategorized = values[2] as Int
+        val flagged = values[3] as Int
+        @Suppress("UNCHECKED_CAST")
+        val statusCounts = values[4] as List<ai.mannhart.angelasstudylock.data.db.StatusCount>
         AlbumsScreenState(
             albums = albums,
             uncategorizedCount = uncategorized,
             totalCount = total,
             flaggedCount = flagged,
+            globalStatusCounts = statusCounts.associate { it.studyStatus to it.count },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AlbumsScreenState())
 
     val albumCounts: StateFlow<Map<Long, Int>> = albumRepository.getAlbumCounts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val albumStatusCounts: StateFlow<Map<Long?, Map<StudyStatus, Int>>> =
+        questionRepository.getAlbumStatusCounts()
+            .map { list ->
+                list.groupBy { it.albumId }
+                    .mapValues { (_, counts) ->
+                        counts.associate { it.studyStatus to it.count }
+                    }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _detail = MutableStateFlow(AlbumDetailState())
     val detail: StateFlow<AlbumDetailState> = _detail

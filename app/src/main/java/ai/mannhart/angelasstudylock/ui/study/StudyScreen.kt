@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.mannhart.angelasstudylock.data.model.Album
+import ai.mannhart.angelasstudylock.ui.common.StatusCountBar
 
 @Composable
 fun StudyScreen(
@@ -192,6 +193,20 @@ fun StudyScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (state.statusCounts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    StatusCountBar(
+                        counts = state.statusCounts,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
                 }
             }
 

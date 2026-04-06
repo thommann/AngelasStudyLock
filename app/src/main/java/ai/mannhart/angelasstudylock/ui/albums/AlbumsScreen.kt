@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.Question
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
+import ai.mannhart.angelasstudylock.ui.common.StatusCountBar
 import ai.mannhart.angelasstudylock.ui.study.HtmlText
 
 @Composable
@@ -76,6 +77,7 @@ fun AlbumsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val albumCounts by viewModel.albumCounts.collectAsStateWithLifecycle()
+    val albumStatusCounts by viewModel.albumStatusCounts.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     val rewardState by viewModel.rewardState.collectAsStateWithLifecycle()
 
@@ -107,6 +109,7 @@ fun AlbumsScreen(
             AlbumOverview(
                 state = state,
                 albumCounts = albumCounts,
+                albumStatusCounts = albumStatusCounts,
                 importState = importState,
                 rewardState = rewardState,
                 viewModel = viewModel
@@ -120,12 +123,26 @@ private data class TreeNode(
     val displayName: String,
     val fullPath: String,
     val ownCount: Int = 0,
-    val children: List<TreeNode> = emptyList()
+    val children: List<TreeNode> = emptyList(),
+    val ownStatusCounts: Map<StudyStatus, Int> = emptyMap()
 ) {
     val totalCount: Int get() = ownCount + children.sumOf { it.totalCount }
+    val totalStatusCounts: Map<StudyStatus, Int> get() {
+        val merged = ownStatusCounts.toMutableMap()
+        for (child in children) {
+            for ((status, count) in child.totalStatusCounts) {
+                merged[status] = (merged[status] ?: 0) + count
+            }
+        }
+        return merged
+    }
 }
 
-private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNode> {
+private fun buildTree(
+    albums: List<Album>,
+    counts: Map<Long, Int>,
+    statusCounts: Map<Long?, Map<StudyStatus, Int>>
+): List<TreeNode> {
     data class AlbumInfo(val album: Album, val parts: List<String>, val count: Int)
 
     val infos = albums.map { album ->
@@ -135,7 +152,6 @@ private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNod
     fun buildLevel(items: List<AlbumInfo>, depth: Int): List<TreeNode> {
         val groups = items.groupBy { it.parts.getOrElse(depth) { "" } }
         return groups.map { (name, group) ->
-            // Find the album that exactly matches this level (no deeper parts)
             val exactMatch = group.find { it.parts.size == depth + 1 }
             val deeper = group.filter { it.parts.size > depth + 1 }
             val children = if (deeper.isNotEmpty()) buildLevel(deeper, depth + 1) else emptyList()
@@ -144,7 +160,8 @@ private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNod
                 displayName = name,
                 fullPath = group.first().parts.take(depth + 1).joinToString("::"),
                 ownCount = exactMatch?.count ?: 0,
-                children = children
+                children = children,
+                ownStatusCounts = exactMatch?.album?.id?.let { statusCounts[it] } ?: emptyMap()
             )
         }
     }
@@ -156,12 +173,15 @@ private fun buildTree(albums: List<Album>, counts: Map<Long, Int>): List<TreeNod
 private fun AlbumOverview(
     state: AlbumsScreenState,
     albumCounts: Map<Long, Int>,
+    albumStatusCounts: Map<Long?, Map<StudyStatus, Int>>,
     importState: AlbumViewModel.ImportState,
     rewardState: AlbumViewModel.RewardConfig,
     viewModel: AlbumViewModel
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
-    val tree = remember(state.albums, albumCounts) { buildTree(state.albums, albumCounts) }
+    val tree = remember(state.albums, albumCounts, albumStatusCounts) {
+        buildTree(state.albums, albumCounts, albumStatusCounts)
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -182,6 +202,10 @@ private fun AlbumOverview(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp
             )
+            if (state.globalStatusCounts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                StatusCountBar(counts = state.globalStatusCounts)
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
 
@@ -205,6 +229,7 @@ private fun AlbumOverview(
                     displayName = "Uncategorized",
                     fullName = "Uncategorized",
                     count = state.uncategorizedCount,
+                    statusCounts = albumStatusCounts[null] ?: emptyMap(),
                     depth = 0,
                     onClick = { viewModel.selectUncategorized() }
                 )
@@ -387,18 +412,17 @@ private fun TreeAlbumCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = node.displayName,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${node.totalCount}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = node.displayName,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp
+                    )
+                    if (node.totalStatusCounts.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        StatusCountBar(counts = node.totalStatusCounts)
+                    }
+                }
                 if (hasChildren) {
                     IconButton(onClick = { expanded = !expanded }) {
                         Icon(
@@ -431,6 +455,7 @@ private fun AlbumCard(
     displayName: String,
     fullName: String,
     count: Int,
+    statusCounts: Map<StudyStatus, Int> = emptyMap(),
     depth: Int,
     onClick: () -> Unit
 ) {
@@ -465,6 +490,10 @@ private fun AlbumCard(
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                if (statusCounts.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    StatusCountBar(counts = statusCounts)
                 }
             }
             Text(
