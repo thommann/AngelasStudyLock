@@ -12,33 +12,20 @@ The release APK is signed with `app/release-keystore.jks` (password: `android`, 
 
 ## Distribution
 
-Releases are distributed via **Firebase App Distribution** (project: `angelasstudylock`).
+Releases are distributed via **Firebase App Distribution** using a GitHub Actions workflow.
 
-### Prerequisites
+### Deploy via GitHub Actions
 
-- [Firebase CLI](https://firebase.google.com/docs/cli) installed (`npm install -g firebase-tools`)
-- Authenticated with `firebase login`
-
-### Uploading a release
+**Option 1 — Tag push (creates a GitHub Release too):**
 
 ```bash
-./gradlew assembleRelease
-
-firebase appdistribution:distribute \
-  app/build/outputs/apk/release/app-release.apk \
-  --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
-  --groups "all-testers"
+git tag v1.2.3
+git push origin v1.2.3
 ```
 
-To include release notes:
+**Option 2 — Manual trigger from the Actions tab:**
 
-```bash
-firebase appdistribution:distribute \
-  app/build/outputs/apk/release/app-release.apk \
-  --app 1:958625893025:android:d4260692c927bcfeb03ee0 \
-  --groups "all-testers" \
-  --release-notes "What changed in this release"
-```
+Go to Actions > Release > Run workflow. Optionally provide a version name and release notes.
 
 ### Managing testers
 

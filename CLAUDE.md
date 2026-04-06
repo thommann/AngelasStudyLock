@@ -23,14 +23,18 @@ GitHub Actions workflows in `.github/workflows/`:
   - Version is derived from tag name; versionCode from run number
   - Firebase auth: `FIREBASE_SERVICE_ACCOUNT` secret (GCP service account JSON)
 
-### Creating a release
+### Deploying
+
+All deploys go through the GitHub Actions release workflow — do not build and distribute locally.
+
+**Tag push** (also creates a GitHub Release):
 
 ```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Or trigger manually from the Actions tab with optional release notes and version name.
+**Manual trigger:** run the Release workflow from the Actions tab with optional release notes and version name.
 
 ### Required GitHub Secrets
 
