@@ -3,43 +3,52 @@ package ai.mannhart.angelasstudylock.util
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.Duration
 
 object UsageStatsHelper {
 
+    private val tracker = ForegroundTracker()
+
+    @Volatile
+    private var lastQueryEndMs: Long = 0L
+
+    // Bootstrap window on cold start / after reset. 2h is wide enough to catch any session
+    // currently in progress without being wasteful.
+    private const val BOOTSTRAP_LOOKBACK_MS = 2L * 60L * 60L * 1000L
+
+    // Small overlap on incremental queries so we don't drop events on the boundary.
+    private const val INCREMENTAL_OVERLAP_MS = 1000L
+
+    @Synchronized
     fun getCurrentForegroundPackage(context: Context): String? {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val now = System.currentTimeMillis()
 
-        // Query events in the last 10 minutes so we catch the ACTIVITY_RESUMED event
-        // even when the user stays in the same app for a long time (the event fires once
-        // on launch and would slide out of a short window).  Track ACTIVITY_PAUSED too
-        // so we know when an app is no longer in the foreground.
-        val events = usm.queryEvents(now - 600_000, now)
-        val event = UsageEvents.Event()
-        var foreground: String? = null
+        val from = if (lastQueryEndMs == 0L) now - BOOTSTRAP_LOOKBACK_MS
+                   else (lastQueryEndMs - INCREMENTAL_OVERLAP_MS).coerceAtLeast(0L)
 
+        val events = usm.queryEvents(from, now)
+        val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
-                UsageEvents.Event.ACTIVITY_PAUSED -> {
-                    if (event.packageName == foreground) foreground = null
-                }
-            }
+            tracker.processEvent(event.eventType, event.packageName, event.timeStamp)
         }
-        if (foreground != null) return foreground
+        lastQueryEndMs = now
+        return tracker.current(now)
+    }
 
-        // Fallback: queryUsageStats sorted by most recently used
-        val stats = usm.queryUsageStats(
-            UsageStatsManager.INTERVAL_BEST,
-            now - 60_000,
-            now
-        )
-        return stats?.maxByOrNull { it.lastTimeUsed }?.packageName
+    /**
+     * Clears the cached foreground state. The next `getCurrentForegroundPackage` call will
+     * only consider events that fire AFTER this reset — so a cache cleared on screen-off
+     * won't re-bootstrap from pre-lock events.
+     */
+    @Synchronized
+    fun resetForegroundCache() {
+        tracker.reset()
+        lastQueryEndMs = System.currentTimeMillis()
     }
 
     private fun getTodayStartMillis(): Long {
