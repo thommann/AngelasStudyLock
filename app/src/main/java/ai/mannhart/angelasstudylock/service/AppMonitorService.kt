@@ -12,7 +12,6 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.util.Log
 import ai.mannhart.angelasstudylock.MainActivity
 import ai.mannhart.angelasstudylock.StudyLockApplication
@@ -28,6 +27,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -41,11 +42,12 @@ class AppMonitorService : Service() {
     @Inject lateinit var usagePreferences: UsagePreferences
     @Inject lateinit var quoteDao: QuoteDao
 
-    // Track current foreground session (UsageStatsManager only updates on app background)
-    private var trackedPackage: String? = null
-    private var trackedSinceMs: Long = 0L
+    // Session state is owned by SessionTimer. All access to the timer, screenOn, consumption,
+    // and frozen-usage fields is guarded by stateMutex so the receiver coroutine and the
+    // monitor-loop coroutine don't race.
+    private val stateMutex = Mutex()
+    private val sessionTimer = SessionTimer()
     @Volatile private var screenOn: Boolean = true
-    private var accumulatedBeforeScreenOff: Long = 0L
 
     // Cached config (refreshed every 30s to avoid per-second DB queries)
     private var cachedDailyLimit = 30
@@ -69,19 +71,19 @@ class AppMonitorService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             val action = intent.action
             serviceScope.launch {
-                when (action) {
-                    Intent.ACTION_SCREEN_OFF -> {
-                        screenOn = false
-                        if (trackedPackage != null && trackedSinceMs > 0) {
-                            accumulatedBeforeScreenOff += System.currentTimeMillis() - trackedSinceMs
-                            trackedSinceMs = 0L
+                stateMutex.withLock {
+                    when (action) {
+                        Intent.ACTION_SCREEN_OFF -> {
+                            screenOn = false
+                            sessionTimer.onScreenOff(System.currentTimeMillis())
+                            resetConsumption()
+                            UsageStatsHelper.resetForegroundCache()
                         }
-                        resetConsumption()
-                    }
-                    Intent.ACTION_SCREEN_ON -> {
-                        screenOn = true
-                        if (trackedPackage != null && overlayManager?.isShowing() != true) {
-                            trackedSinceMs = System.currentTimeMillis()
+                        Intent.ACTION_SCREEN_ON -> {
+                            screenOn = true
+                            // Do not auto-resume tracking — the next checkForegroundApp tick
+                            // will re-confirm via the foreground detector and resume only if
+                            // the user is actually back in the same blocked app.
                         }
                     }
                 }
@@ -140,7 +142,7 @@ class AppMonitorService : Service() {
 
     private suspend fun checkForegroundApp() {
         refreshCacheIfNeeded()
-        var foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
+        val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
         val dailyLimit = cachedDailyLimit
         val hourlyLimit = cachedHourlyLimit
@@ -150,28 +152,25 @@ class AppMonitorService : Service() {
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
         val idleStats = "\uD83D\uDD52 Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m\n\u23F3 This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
 
-        // No foreground app detected — if we're already tracking a blocked app,
-        // assume it's still active (detection gap due to UsageStatsManager window)
+        // No foreground app detected — user is on lockscreen, launcher hasn't fired yet, or
+        // a transient detection gap. Drop the session; the next tick will reconfirm.
         if (foregroundPkg == null) {
-            if (trackedPackage != null && trackedPackage in blockedPackages) {
-                foregroundPkg = trackedPackage
-            } else {
-                updateNotification("StudyLock Active", idleStats)
-                return
-            }
-        }
-        val pkg = foregroundPkg!!
-
-        // Don't block ourselves
-        if (pkg == packageName) {
-            resetTracking()
+            stateMutex.withLock { sessionTimer.onNotBlocked() }
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active", idleStats)
             return
         }
 
-        if (pkg !in blockedPackages) {
-            resetTracking()
+        // Don't block ourselves
+        if (foregroundPkg == packageName) {
+            stateMutex.withLock { sessionTimer.onNotBlocked() }
+            mainHandler.post { overlayManager?.hideBlockScreen() }
+            updateNotification("StudyLock Active", idleStats)
+            return
+        }
+
+        if (foregroundPkg !in blockedPackages) {
+            stateMutex.withLock { sessionTimer.onNotBlocked() }
             mainHandler.post { overlayManager?.hideBlockScreen() }
             updateNotification("StudyLock Active", idleStats)
             return
@@ -182,20 +181,15 @@ class AppMonitorService : Service() {
         val now = System.currentTimeMillis()
         val isOverlayShowing = overlayManager?.isShowing() == true
 
-        // Track session time, but freeze when overlay is showing
-        if (trackedPackage != pkg) {
-            trackedPackage = pkg
-            trackedSinceMs = now
-            accumulatedBeforeScreenOff = 0L
-            resetConsumption()
-        }
-
-        // Don't advance session timer while block screen is showing
-        val activeSessionMs = if (isOverlayShowing) {
-            accumulatedBeforeScreenOff // frozen
-        } else {
-            accumulatedBeforeScreenOff +
-                if (trackedSinceMs > 0) now - trackedSinceMs else 0L
+        val activeSessionMs: Long
+        stateMutex.withLock {
+            if (isOverlayShowing) {
+                sessionTimer.onOverlayShown(now)
+            } else {
+                sessionTimer.onOverlayDismissed()
+                sessionTimer.onBlockedForeground(foregroundPkg, now)
+            }
+            activeSessionMs = sessionTimer.activeSessionMs(now)
         }
 
         // Check schedule block
@@ -209,7 +203,6 @@ class AppMonitorService : Service() {
         val recordedTodayMs: Long
         val recordedThisHourMs: Long
         if (isOverlayShowing && frozenRecordedTodayMs >= 0) {
-            // Use the snapshot from when the overlay first appeared
             recordedTodayMs = frozenRecordedTodayMs
             recordedThisHourMs = frozenRecordedThisHourMs
         } else {
@@ -220,13 +213,11 @@ class AppMonitorService : Service() {
         val usedMinutesToday = (recordedTodayMs + activeSessionMs) / 60_000
         val usedMinutesThisHour = (recordedThisHourMs + activeSessionMs) / 60_000
 
-        // dailyLimit, hourlyLimit, earnedMinutes already fetched above
-
         val dailyExceeded = usedMinutesToday >= dailyLimit
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
         val anyLimitExceeded = dailyExceeded || hourlyExceeded
 
-        Log.d(TAG, "pkg=$pkg session=${activeSessionMs/1000}s " +
+        Log.d(TAG, "pkg=$foregroundPkg session=${activeSessionMs / 1000}s " +
                 "today=${usedMinutesToday}m/${dailyLimit}m " +
                 "hour=${usedMinutesThisHour}m/${hourlyLimit}m " +
                 "earned=${earnedMinutes}m consuming=${consumptionStartMs > 0} " +
@@ -238,17 +229,19 @@ class AppMonitorService : Service() {
 
         val appName = try {
             packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(pkg, 0)
+                packageManager.getApplicationInfo(foregroundPkg, 0)
             ).toString()
-        } catch (_: Exception) { pkg }
+        } catch (_: Exception) { foregroundPkg }
 
         var usingEarnedTime = false
 
         when {
             // Schedule block — always block, earned minutes don't help
             inBlockWindow -> {
-                resetConsumption()
-                freezeSessionTimer(now)
+                stateMutex.withLock {
+                    resetConsumption()
+                    sessionTimer.onOverlayShown(now)
+                }
                 if (frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
@@ -256,7 +249,7 @@ class AppMonitorService : Service() {
                 val reason = "Blocked by schedule"
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
-                        pkg, usedMinutesToday, usedMinutesThisHour,
+                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
@@ -264,7 +257,10 @@ class AppMonitorService : Service() {
 
             // Within all limits — allow freely
             !anyLimitExceeded -> {
-                resetConsumption()
+                stateMutex.withLock {
+                    resetConsumption()
+                    sessionTimer.onOverlayDismissed()
+                }
                 resetFrozenUsage()
                 mainHandler.post { overlayManager?.hideBlockScreen() }
             }
@@ -272,13 +268,14 @@ class AppMonitorService : Service() {
             // Limit exceeded but earned minutes available — allow, consume
             anyLimitExceeded && earnedMinutes > 0 -> {
                 resetFrozenUsage()
-                // Start consumption tracking if not already
-                if (consumptionStartMs == 0L) {
-                    consumptionStartMs = now
-                    minutesConsumedThisSession = 0
+                stateMutex.withLock {
+                    sessionTimer.onOverlayDismissed()
+                    if (consumptionStartMs == 0L) {
+                        consumptionStartMs = now
+                        minutesConsumedThisSession = 0
+                    }
                 }
 
-                // Calculate how many minutes should have been consumed
                 val shouldHaveConsumed = ((now - consumptionStartMs) / 60_000).toInt()
                 if (shouldHaveConsumed > minutesConsumedThisSession) {
                     val toDeduct = shouldHaveConsumed - minutesConsumedThisSession
@@ -292,8 +289,10 @@ class AppMonitorService : Service() {
 
             // Limit exceeded, no earned minutes — block
             else -> {
-                resetConsumption()
-                freezeSessionTimer(now)
+                stateMutex.withLock {
+                    resetConsumption()
+                    sessionTimer.onOverlayShown(now)
+                }
                 if (frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
@@ -305,7 +304,7 @@ class AppMonitorService : Service() {
                 }
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
-                        pkg, usedMinutesToday, usedMinutesThisHour,
+                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
                     )
                 }
@@ -316,21 +315,6 @@ class AppMonitorService : Service() {
         val usingLine = if (usingEarnedTime) "\n\u23F1\uFE0F Using earned time" else ""
         val activeStats = "\uD83D\uDD52 Today: ${usedMinutesToday}m / ${dailyLimit}m\n\u23F3 This hour: ${usedMinutesThisHour}m / ${hourlyLimit}m\n$earnedLine$usingLine"
         updateNotification("StudyLock Active \u2014 $appName", activeStats)
-    }
-
-    private fun freezeSessionTimer(now: Long) {
-        if (trackedSinceMs > 0) {
-            accumulatedBeforeScreenOff += now - trackedSinceMs
-            trackedSinceMs = 0L
-        }
-    }
-
-    private fun resetTracking() {
-        trackedPackage = null
-        trackedSinceMs = 0L
-        accumulatedBeforeScreenOff = 0L
-        resetConsumption()
-        resetFrozenUsage()
     }
 
     private fun resetFrozenUsage() {
