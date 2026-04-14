@@ -101,6 +101,9 @@ object UsageStatsHelper {
         val blockedSet = blockedPackages.toSet()
 
         // Look back before the window to catch sessions already in progress at window start.
+        // A session that started more than 2 hours before the window boundary will miss its
+        // RESUMED event and won't be counted. This is acceptable because the app's limits are
+        // hourly/daily, so sessions that long are already well past any blocking threshold.
         val queryStartMs = (windowStartMs - 2L * 60L * 60L * 1000L).coerceAtLeast(0L)
         val events = usm.queryEvents(queryStartMs, now)
         val event = UsageEvents.Event()

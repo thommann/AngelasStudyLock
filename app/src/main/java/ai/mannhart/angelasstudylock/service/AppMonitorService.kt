@@ -42,9 +42,10 @@ class AppMonitorService : Service() {
     @Inject lateinit var usagePreferences: UsagePreferences
     @Inject lateinit var quoteDao: QuoteDao
 
-    // Session state is owned by SessionTimer. All access to the timer, screenOn, consumption,
-    // and frozen-usage fields is guarded by stateMutex so the receiver coroutine and the
-    // monitor-loop coroutine don't race.
+    // Session state is owned by SessionTimer. Access to the timer, screenOn, and consumption
+    // fields is guarded by stateMutex so the receiver coroutine and the monitor-loop coroutine
+    // don't race. The frozen-usage fields (frozen*) are only accessed from the monitoring loop
+    // coroutine so they don't need mutex protection.
     private val stateMutex = Mutex()
     private val sessionTimer = SessionTimer()
     @Volatile private var screenOn: Boolean = true

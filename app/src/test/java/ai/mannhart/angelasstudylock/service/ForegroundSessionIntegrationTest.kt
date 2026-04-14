@@ -628,6 +628,32 @@ class ForegroundSessionIntegrationTest {
         assertEquals(300_000L, timer.activeSessionMsInWindow(dayBoundary, t305))
     }
 
+    // ---------- Scenario 15d: Screen-off gap within hour boundary ----------
+
+    @Test
+    fun `scenario 15d - screen-off gap spanning hour boundary excludes gap from new hour`() {
+        // User opens blocked app at 2:50, screen off at 2:56, screen on at 3:03,
+        // still in blocked app at 3:05. The 7-minute gap (2:56-3:03) must NOT count.
+        val hourBoundary = 180_000L  // 3:00
+
+        tracker.processEvent(resumed, "com.blocked.app", 170_000)  // 2:50
+        tick(170_000)
+        tick(176_000)  // 2:56 — screen goes off
+        timer.onScreenOff(176_000)
+
+        // Screen back on at 3:03, blocked app still in foreground
+        tracker.processEvent(resumed, "com.blocked.app", 183_000)
+        tick(183_000)
+        tick(185_000)  // 3:05
+
+        // Total active = 6s (before off) + 2s (after on) = 8s
+        assertEquals(8000L, timer.activeSessionMs(185_000))
+
+        // Hourly contribution: only the 183k-185k segment (2s) falls in the new hour.
+        // The screen-off gap (176k-183k) must not inflate this to 5s.
+        assertEquals(2000L, timer.activeSessionMsInWindow(hourBoundary, 185_000))
+    }
+
     // ---------- Scenario 17: Factory reset clears session ----------
 
     @Test

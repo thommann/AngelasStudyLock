@@ -264,8 +264,8 @@ class SessionTimerTest {
         timer.onBlockedForeground("com.A", 182_000)
         // activeSessionMs = 8000 (accumulated) + 3000 (running) = 11000
         assertEquals(11_000L, timer.activeSessionMs(185_000))
-        // Clipped: min(11000, 185000 - 180000) = 5000
-        assertEquals(5000L, timer.activeSessionMsInWindow(180_000, 185_000))
+        // Segment (170k,178k) is before window. Running segment (182k,185k) = 3s in window.
+        assertEquals(3000L, timer.activeSessionMsInWindow(180_000, 185_000))
     }
 
     @Test
@@ -285,19 +285,20 @@ class SessionTimerTest {
     // --- Edge cases: multiple freeze/unfreeze cycles ---
 
     @Test
-    fun `inWindow with multiple freeze-unfreeze cycles uses last freeze`() {
+    fun `inWindow with multiple freeze-unfreeze cycles sums segment overlaps`() {
         // Session at 1000, overlay shown at 3000, dismissed, resumed at 5000,
         // overlay shown again at 7000. Window starts at 2000.
         timer.onBlockedForeground("com.A", 1000)
-        timer.onOverlayShown(3000)     // accumulated = 2000
+        timer.onOverlayShown(3000)     // segment (1000,3000), accumulated = 2000
         timer.onOverlayDismissed()
         timer.onBlockedForeground("com.A", 5000) // resumes tracking
-        timer.onOverlayShown(7000)     // accumulated += 2000 = 4000, lastFreezeMs = 7000
+        timer.onOverlayShown(7000)     // segment (5000,7000), accumulated = 4000
 
-        // Total = 4000ms, frozen. lastFreezeMs = 7000, window starts at 2000.
         assertEquals(4000L, timer.activeSessionMs(10000))
-        // Clipped: (7000 - 2000).coerceAtMost(4000) = 4000
-        assertEquals(4000L, timer.activeSessionMsInWindow(2000, 10000))
+        // Segment (1000,3000) clipped to [2000,∞) → 1000ms
+        // Segment (5000,7000) fully in window → 2000ms
+        // Total in window = 3000ms
+        assertEquals(3000L, timer.activeSessionMsInWindow(2000, 10000))
     }
 
     @Test
@@ -316,5 +317,35 @@ class SessionTimerTest {
         // Session starts exactly at window start
         timer.onBlockedForeground("com.A", 5000)
         assertEquals(3000L, timer.activeSessionMsInWindow(5000, 8000))
+    }
+
+    @Test
+    fun `inWindow excludes screen-off gap that falls within window`() {
+        // Regression: screen-off gap within the window must not be counted as active time.
+        // Session at 2:50 (170k), screen off at 2:56 (176k), back at 3:03 (183k).
+        // Window starts at 3:00 (180k), now at 3:05 (185k).
+        // Active segments: [170k,176k] (before window) and [183k,185k] (in window).
+        // Only 2s should count, not 5s (which is now - windowStart).
+        timer.onBlockedForeground("com.A", 170_000)
+        timer.onScreenOff(176_000)    // segment (170k, 176k), accumulated = 6000
+        timer.onBlockedForeground("com.A", 183_000) // resumes tracking
+        // activeSessionMs = 6000 + (185000 - 183000) = 8000
+        assertEquals(8000L, timer.activeSessionMs(185_000))
+        // Only the running segment (183k-185k) falls in window [180k,∞) → 2000ms
+        assertEquals(2000L, timer.activeSessionMsInWindow(180_000, 185_000))
+    }
+
+    @Test
+    fun `inWindow with screen-off gap partially spanning window boundary`() {
+        // Session at 2:50 (170k), screen off at 3:02 (182k), back at 3:04 (184k).
+        // Window starts at 3:00 (180k), now at 3:06 (186k).
+        // Segment (170k,182k) contributes 2s in window (180k-182k).
+        // Running segment (184k,186k) contributes 2s.
+        // Total in window = 4s.
+        timer.onBlockedForeground("com.A", 170_000)
+        timer.onScreenOff(182_000)
+        timer.onBlockedForeground("com.A", 184_000)
+        assertEquals(14_000L, timer.activeSessionMs(186_000))
+        assertEquals(4000L, timer.activeSessionMsInWindow(180_000, 186_000))
     }
 }
