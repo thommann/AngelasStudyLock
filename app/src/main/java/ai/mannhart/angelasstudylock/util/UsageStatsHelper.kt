@@ -105,23 +105,43 @@ object UsageStatsHelper {
         val events = usm.queryEvents(queryStartMs, now)
         val event = UsageEvents.Event()
 
-        // Last ACTIVITY_RESUMED timestamp per package (pending a matching PAUSED).
+        val rawEvents = mutableListOf<Triple<Int, String, Long>>()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val pkg = event.packageName ?: continue
+            rawEvents.add(Triple(event.eventType, pkg, event.timeStamp))
+        }
+
+        return computeUsageFromEvents(rawEvents, blockedSet, windowStartMs)
+    }
+
+    /**
+     * Pure computation: given a list of (eventType, packageName, timestamp) triples,
+     * compute total foreground time for [blockedPackages] within [windowStartMs, ∞).
+     *
+     * Extracted from [getBlockedUsageInWindow] so the clipping logic is unit-testable
+     * without Android framework dependencies.
+     */
+    internal fun computeUsageFromEvents(
+        events: List<Triple<Int, String, Long>>,
+        blockedPackages: Set<String>,
+        windowStartMs: Long
+    ): Duration {
         val foregroundSince = mutableMapOf<String, Long>()
         var totalMs = 0L
 
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            if (event.packageName !in blockedSet) continue
+        for ((eventType, pkg, timestamp) in events) {
+            if (pkg !in blockedPackages) continue
 
-            when (event.eventType) {
+            when (eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    foregroundSince[event.packageName] = event.timeStamp
+                    foregroundSince[pkg] = timestamp
                 }
                 UsageEvents.Event.ACTIVITY_PAUSED -> {
-                    val resumedAt = foregroundSince.remove(event.packageName) ?: continue
-                    if (event.timeStamp > windowStartMs) {
+                    val resumedAt = foregroundSince.remove(pkg) ?: continue
+                    if (timestamp > windowStartMs) {
                         val clippedStart = resumedAt.coerceAtLeast(windowStartMs)
-                        totalMs += event.timeStamp - clippedStart
+                        totalMs += timestamp - clippedStart
                     }
                 }
             }

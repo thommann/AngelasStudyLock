@@ -281,4 +281,40 @@ class SessionTimerTest {
         // Pathological: now before window start
         assertTrue(timer.activeSessionMsInWindow(10000, 4000) >= 0L)
     }
+
+    // --- Edge cases: multiple freeze/unfreeze cycles ---
+
+    @Test
+    fun `inWindow with multiple freeze-unfreeze cycles uses last freeze`() {
+        // Session at 1000, overlay shown at 3000, dismissed, resumed at 5000,
+        // overlay shown again at 7000. Window starts at 2000.
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(3000)     // accumulated = 2000
+        timer.onOverlayDismissed()
+        timer.onBlockedForeground("com.A", 5000) // resumes tracking
+        timer.onOverlayShown(7000)     // accumulated += 2000 = 4000, lastFreezeMs = 7000
+
+        // Total = 4000ms, frozen. lastFreezeMs = 7000, window starts at 2000.
+        assertEquals(4000L, timer.activeSessionMs(10000))
+        // Clipped: (7000 - 2000).coerceAtMost(4000) = 4000
+        assertEquals(4000L, timer.activeSessionMsInWindow(2000, 10000))
+    }
+
+    @Test
+    fun `inWindow with freeze at exact window boundary returns 0`() {
+        // Session at 1000, frozen at exactly 5000. Window starts at 5000.
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+
+        assertEquals(4000L, timer.activeSessionMs(8000))
+        // lastFreezeMs (5000) <= windowStartMs (5000) → 0
+        assertEquals(0L, timer.activeSessionMsInWindow(5000, 8000))
+    }
+
+    @Test
+    fun `inWindow with session start at exact window boundary`() {
+        // Session starts exactly at window start
+        timer.onBlockedForeground("com.A", 5000)
+        assertEquals(3000L, timer.activeSessionMsInWindow(5000, 8000))
+    }
 }

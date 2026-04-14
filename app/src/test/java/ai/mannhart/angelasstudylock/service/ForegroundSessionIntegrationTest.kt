@@ -542,4 +542,110 @@ class ForegroundSessionIntegrationTest {
         assertNull(timer.trackedPackage)
         assertEquals(0L, timer.activeSessionMs(640_000))
     }
+
+    // ---------- Scenario 15: Hour boundary crossing while overlay is showing ----------
+
+    @Test
+    fun `scenario 15 - overlay across hour boundary resets hourly session contribution`() {
+        // User opens blocked app at 2:50, gets blocked at 2:55 (overlay shown).
+        // Hour rolls to 3:00. The hourly session contribution must be 0 because
+        // the user was blocked the entire time in the new hour.
+        val hourBoundary = 180_000L  // 3:00 in ms
+
+        tracker.processEvent(resumed, "com.blocked.app", 170_000)  // 2:50
+        tick(170_000)
+        tick(175_000)  // 2:55, 5s accumulated
+        assertEquals(5000L, timer.activeSessionMs(175_000))
+
+        // Overlay shown at 2:55
+        tick(175_000, isOverlayShowing = true)
+        assertEquals(5000L, timer.activeSessionMs(175_000))
+
+        // Time passes to 3:05 (new hour). Overlay still showing.
+        tick(185_000, isOverlayShowing = true)
+
+        // Full session time is frozen at 5s
+        assertEquals(5000L, timer.activeSessionMs(185_000))
+
+        // But hourly windowed contribution must be 0 — the overlay was shown at 2:55
+        // which is before the 3:00 hour boundary, so nothing falls in the new hour.
+        assertEquals(0L, timer.activeSessionMsInWindow(hourBoundary, 185_000))
+    }
+
+    @Test
+    fun `scenario 15b - overlay shown after hour start contributes partial to new hour`() {
+        // User opens blocked app at 2:58, hour rolls at 3:00, gets blocked at 3:02.
+        // The 2 minutes from 3:00-3:02 should count in the new hour.
+        val hourBoundary = 180_000L  // 3:00
+
+        tracker.processEvent(resumed, "com.blocked.app", 178_000)  // 2:58
+        tick(178_000)
+
+        // User still in app at 3:02, overlay shown
+        tick(182_000, isOverlayShowing = true)
+
+        // Total session = 4s (2:58 to 3:02)
+        assertEquals(4000L, timer.activeSessionMs(185_000))
+
+        // Windowed to current hour: frozen at 3:02, window starts 3:00 → 2s
+        assertEquals(2000L, timer.activeSessionMsInWindow(hourBoundary, 185_000))
+    }
+
+    @Test
+    fun `scenario 15c - running session across hour boundary clips correctly`() {
+        // User opens blocked app at 2:58, hour rolls at 3:00, still running at 3:05.
+        // No overlay. Hourly contribution should be 5 min (3:00-3:05).
+        val hourBoundary = 180_000L  // 3:00
+
+        tracker.processEvent(resumed, "com.blocked.app", 178_000)  // 2:58
+        tick(178_000)
+        tick(185_000)  // 3:05, still running
+
+        // Total = 7s
+        assertEquals(7000L, timer.activeSessionMs(185_000))
+
+        // Hourly = min(7000, 185000 - 180000) = 5s
+        assertEquals(5000L, timer.activeSessionMsInWindow(hourBoundary, 185_000))
+    }
+
+    // ---------- Scenario 16: Daily boundary (3 AM) crossing ----------
+
+    @Test
+    fun `scenario 16 - session spanning daily 3AM boundary clips to new day`() {
+        // User opens blocked app at 2:58 AM, day rolls at 3:00 AM, still running at 3:05 AM.
+        val dayBoundary = 3 * 60 * 60 * 1000L  // 3:00 AM
+        val t258 = dayBoundary - 120_000L       // 2:58 AM
+        val t305 = dayBoundary + 300_000L       // 3:05 AM
+
+        tracker.processEvent(resumed, "com.blocked.app", t258)
+        tick(t258)
+        tick(t305)
+
+        // Total = 7 min
+        assertEquals(420_000L, timer.activeSessionMs(t305))
+
+        // Daily windowed = clipped to 3:00 AM → 5 min
+        assertEquals(300_000L, timer.activeSessionMsInWindow(dayBoundary, t305))
+    }
+
+    // ---------- Scenario 17: Factory reset clears session ----------
+
+    @Test
+    fun `scenario 17 - factory reset (service restart) clears all session state`() {
+        tracker.processEvent(resumed, "com.blocked.app", 1000)
+        tick(1000)
+        tick(10_000)
+        assertEquals(9000L, timer.activeSessionMs(10_000))
+
+        // Factory reset: service stops → all state destroyed
+        tracker = ForegroundTracker()
+        timer = SessionTimer()
+
+        // All session values are zero
+        assertNull(timer.trackedPackage)
+        assertEquals(0L, timer.activeSessionMs(15_000))
+        assertEquals(0L, timer.sessionStartMs)
+        assertEquals(0L, timer.lastFreezeMs)
+        assertEquals(0L, timer.activeSessionMsInWindow(0, 15_000))
+    }
 }
