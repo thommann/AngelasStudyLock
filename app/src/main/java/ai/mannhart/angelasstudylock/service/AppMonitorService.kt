@@ -222,27 +222,27 @@ class AppMonitorService : Service() {
             recordedThisHourMs = rawRecordedThisHourMs
         }
 
-        // Clip active session time to the current hour boundary.  If the session
-        // started in the previous hour (or was frozen before the hour rolled over),
-        // only count the portion that falls within the current hour.
-        val activeSessionMsForHourly: Long = run {
-            if (activeSessionMs <= 0L) return@run 0L
+        // Clip active session time to the current time-window boundary. If the
+        // session started before the window (or was frozen before the boundary
+        // rolled over), only count the portion that falls within the window.
+        fun clipSessionToWindow(windowStartMs: Long): Long {
+            if (activeSessionMs <= 0L) return 0L
             val sessionStart = sessionTimer.sessionStartMs
-            if (sessionStart <= 0L) return@run 0L
-            // Session started in the current hour — use full value
-            if (sessionStart >= hourStartMs) return@run activeSessionMs
-            // Session started before this hour
+            if (sessionStart <= 0L) return 0L
+            // Session started inside this window — use full value
+            if (sessionStart >= windowStartMs) return activeSessionMs
+            // Session started before this window
             if (sessionTimer.isFrozen) {
                 val freezeMs = sessionTimer.lastFreezeMs
-                if (freezeMs <= 0L || freezeMs <= hourStartMs) return@run 0L
-                return@run (freezeMs - hourStartMs).coerceAtMost(activeSessionMs)
+                if (freezeMs <= 0L || freezeMs <= windowStartMs) return 0L
+                return (freezeMs - windowStartMs).coerceAtMost(activeSessionMs)
             }
-            // Still running — clip to time elapsed since hour start
-            (now - hourStartMs).coerceAtMost(activeSessionMs).coerceAtLeast(0L)
+            // Still running — clip to time elapsed since window start
+            return (now - windowStartMs).coerceAtMost(activeSessionMs).coerceAtLeast(0L)
         }
 
-        val usedMinutesToday = (recordedTodayMs + activeSessionMs) / 60_000
-        val usedMinutesThisHour = (recordedThisHourMs + activeSessionMsForHourly) / 60_000
+        val usedMinutesToday = (recordedTodayMs + clipSessionToWindow(dayStartMs)) / 60_000
+        val usedMinutesThisHour = (recordedThisHourMs + clipSessionToWindow(hourStartMs)) / 60_000
 
         val dailyExceeded = usedMinutesToday >= dailyLimit
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
