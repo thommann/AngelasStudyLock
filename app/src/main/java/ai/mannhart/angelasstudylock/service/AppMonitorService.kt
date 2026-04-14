@@ -185,7 +185,14 @@ class AppMonitorService : Service() {
         val now = System.currentTimeMillis()
         val isOverlayShowing = overlayManager?.isShowing() == true
 
+        // Time-window boundaries — computed before the mutex so the windowed
+        // session values can be captured atomically with the timer mutation.
+        val hourStartMs = UsageStatsHelper.getHourStartMillis()
+        val dayStartMs = UsageStatsHelper.getTodayStartMillis()
+
         val activeSessionMs: Long
+        val sessionMsInDay: Long
+        val sessionMsInHour: Long
         stateMutex.withLock {
             if (isOverlayShowing) {
                 sessionTimer.onOverlayShown(now)
@@ -194,6 +201,8 @@ class AppMonitorService : Service() {
                 sessionTimer.onBlockedForeground(foregroundPkg, now)
             }
             activeSessionMs = sessionTimer.activeSessionMs(now)
+            sessionMsInDay = sessionTimer.activeSessionMsInWindow(dayStartMs, now)
+            sessionMsInHour = sessionTimer.activeSessionMsInWindow(hourStartMs, now)
         }
 
         // Check schedule block
@@ -204,45 +213,34 @@ class AppMonitorService : Service() {
         val rawRecordedTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val rawRecordedThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
 
-        // Time-window boundaries for detecting hour/day rollovers while frozen.
-        val hourStartMs = UsageStatsHelper.getHourStartMillis()
-        val dayStartMs = UsageStatsHelper.getTodayStartMillis()
-
         val recordedTodayMs: Long
         val recordedThisHourMs: Long
         if (isOverlayShowing && frozenRecordedTodayMs >= 0) {
             // Use frozen values only if they belong to the current time window.
             // When the hour or day rolls over while the overlay is showing, the
-            // frozen value from the old window must be discarded — the fresh query
-            // for the new window is correct (close to 0).
-            recordedTodayMs = if (frozenAtDayStartMs == dayStartMs) frozenRecordedTodayMs else rawRecordedTodayMs
-            recordedThisHourMs = if (frozenAtHourStartMs == hourStartMs) frozenRecordedThisHourMs else rawRecordedThisHourMs
+            // frozen value from the old window must be discarded and re-frozen
+            // with the new window's raw value so subsequent ticks stay frozen.
+            if (frozenAtDayStartMs == dayStartMs) {
+                recordedTodayMs = frozenRecordedTodayMs
+            } else {
+                recordedTodayMs = rawRecordedTodayMs
+                frozenRecordedTodayMs = rawRecordedTodayMs
+                frozenAtDayStartMs = dayStartMs
+            }
+            if (frozenAtHourStartMs == hourStartMs) {
+                recordedThisHourMs = frozenRecordedThisHourMs
+            } else {
+                recordedThisHourMs = rawRecordedThisHourMs
+                frozenRecordedThisHourMs = rawRecordedThisHourMs
+                frozenAtHourStartMs = hourStartMs
+            }
         } else {
             recordedTodayMs = rawRecordedTodayMs
             recordedThisHourMs = rawRecordedThisHourMs
         }
 
-        // Clip active session time to the current time-window boundary. If the
-        // session started before the window (or was frozen before the boundary
-        // rolled over), only count the portion that falls within the window.
-        fun clipSessionToWindow(windowStartMs: Long): Long {
-            if (activeSessionMs <= 0L) return 0L
-            val sessionStart = sessionTimer.sessionStartMs
-            if (sessionStart <= 0L) return 0L
-            // Session started inside this window — use full value
-            if (sessionStart >= windowStartMs) return activeSessionMs
-            // Session started before this window
-            if (sessionTimer.isFrozen) {
-                val freezeMs = sessionTimer.lastFreezeMs
-                if (freezeMs <= 0L || freezeMs <= windowStartMs) return 0L
-                return (freezeMs - windowStartMs).coerceAtMost(activeSessionMs)
-            }
-            // Still running — clip to time elapsed since window start
-            return (now - windowStartMs).coerceAtMost(activeSessionMs).coerceAtLeast(0L)
-        }
-
-        val usedMinutesToday = (recordedTodayMs + clipSessionToWindow(dayStartMs)) / 60_000
-        val usedMinutesThisHour = (recordedThisHourMs + clipSessionToWindow(hourStartMs)) / 60_000
+        val usedMinutesToday = (recordedTodayMs + sessionMsInDay) / 60_000
+        val usedMinutesThisHour = (recordedThisHourMs + sessionMsInHour) / 60_000
 
         val dailyExceeded = usedMinutesToday >= dailyLimit
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit

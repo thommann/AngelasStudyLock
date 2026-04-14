@@ -1,6 +1,7 @@
 package ai.mannhart.angelasstudylock.service
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -126,5 +127,158 @@ class SessionTimerTest {
         timer.onBlockedForeground("com.A", 5000)
         // Query with a "now" earlier than the start — pathological but shouldn't underflow.
         assertTrue(timer.activeSessionMs(4000) >= 0L)
+    }
+
+    // --- sessionStartMs tracking ---
+
+    @Test
+    fun `sessionStartMs is set on onBlockedForeground`() {
+        assertEquals(0L, timer.sessionStartMs)
+        timer.onBlockedForeground("com.A", 1000)
+        assertEquals(1000L, timer.sessionStartMs)
+    }
+
+    @Test
+    fun `sessionStartMs does not change on repeated calls for same package`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onBlockedForeground("com.A", 5000)
+        assertEquals(1000L, timer.sessionStartMs)
+    }
+
+    @Test
+    fun `sessionStartMs resets on package switch`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onBlockedForeground("com.B", 5000)
+        assertEquals(5000L, timer.sessionStartMs)
+    }
+
+    @Test
+    fun `sessionStartMs clears on onNotBlocked`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onNotBlocked()
+        assertEquals(0L, timer.sessionStartMs)
+    }
+
+    @Test
+    fun `sessionStartMs survives screen off`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onScreenOff(5000)
+        assertEquals(1000L, timer.sessionStartMs)
+    }
+
+    @Test
+    fun `sessionStartMs survives overlay shown`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+        assertEquals(1000L, timer.sessionStartMs)
+    }
+
+    // --- lastFreezeMs and isFrozen tracking ---
+
+    @Test
+    fun `isFrozen is false initially`() {
+        assertFalse(timer.isFrozen)
+        assertEquals(0L, timer.lastFreezeMs)
+    }
+
+    @Test
+    fun `overlay shown sets isFrozen and lastFreezeMs`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+        assertTrue(timer.isFrozen)
+        assertEquals(5000L, timer.lastFreezeMs)
+    }
+
+    @Test
+    fun `overlay dismissed clears isFrozen but preserves lastFreezeMs`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+        timer.onOverlayDismissed()
+        assertFalse(timer.isFrozen)
+        assertEquals(5000L, timer.lastFreezeMs)
+    }
+
+    @Test
+    fun `onNotBlocked clears isFrozen and lastFreezeMs`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+        timer.onNotBlocked()
+        assertFalse(timer.isFrozen)
+        assertEquals(0L, timer.lastFreezeMs)
+    }
+
+    @Test
+    fun `package switch clears lastFreezeMs`() {
+        timer.onBlockedForeground("com.A", 1000)
+        timer.onOverlayShown(5000)
+        timer.onBlockedForeground("com.B", 8000)
+        assertFalse(timer.isFrozen)
+        assertEquals(0L, timer.lastFreezeMs)
+    }
+
+    // --- activeSessionMsInWindow ---
+
+    @Test
+    fun `inWindow returns 0 when no session`() {
+        assertEquals(0L, timer.activeSessionMsInWindow(0, 5000))
+    }
+
+    @Test
+    fun `inWindow returns full value when session started inside window`() {
+        // Session: 5000..10000 (5s), window starts at 3000
+        timer.onBlockedForeground("com.A", 5000)
+        assertEquals(5000L, timer.activeSessionMsInWindow(3000, 10000))
+    }
+
+    @Test
+    fun `inWindow clips running session to window start`() {
+        // Session started at 2:50 (170_000ms), window start at 3:00 (180_000ms), now at 3:05 (185_000ms)
+        timer.onBlockedForeground("com.A", 170_000)
+        // Full session = 15000ms, but only 5000ms falls in the window
+        assertEquals(5000L, timer.activeSessionMsInWindow(180_000, 185_000))
+    }
+
+    @Test
+    fun `inWindow returns 0 when frozen before window start`() {
+        // Session at 2:50, frozen at 2:55 (175_000), window starts at 3:00 (180_000)
+        timer.onBlockedForeground("com.A", 170_000)
+        timer.onOverlayShown(175_000)
+        assertEquals(0L, timer.activeSessionMsInWindow(180_000, 185_000))
+    }
+
+    @Test
+    fun `inWindow clips frozen session to window start`() {
+        // Session at 2:50 (170_000), window at 3:00 (180_000), frozen at 3:02 (182_000)
+        timer.onBlockedForeground("com.A", 170_000)
+        timer.onOverlayShown(182_000)
+        // Frozen at 182_000, window starts at 180_000: 2000ms in window, capped by total (12000ms)
+        assertEquals(2000L, timer.activeSessionMsInWindow(180_000, 185_000))
+    }
+
+    @Test
+    fun `inWindow with screen off then resume clips to window`() {
+        // Session at 2:50 (170_000), screen off at 2:58 (178_000), back at 3:02 (182_000)
+        // Window starts at 3:00 (180_000), now at 3:05 (185_000)
+        timer.onBlockedForeground("com.A", 170_000)
+        timer.onScreenOff(178_000)
+        timer.onBlockedForeground("com.A", 182_000)
+        // activeSessionMs = 8000 (accumulated) + 3000 (running) = 11000
+        assertEquals(11_000L, timer.activeSessionMs(185_000))
+        // Clipped: min(11000, 185000 - 180000) = 5000
+        assertEquals(5000L, timer.activeSessionMsInWindow(180_000, 185_000))
+    }
+
+    @Test
+    fun `inWindow returns full session when window predates session`() {
+        timer.onBlockedForeground("com.A", 5000)
+        // Window starts at 1000, which is before session start — use full value
+        assertEquals(5000L, timer.activeSessionMsInWindow(1000, 10000))
+    }
+
+    @Test
+    fun `inWindow never returns negative`() {
+        timer.onBlockedForeground("com.A", 5000)
+        // Pathological: now before window start
+        assertTrue(timer.activeSessionMsInWindow(10000, 4000) >= 0L)
     }
 }

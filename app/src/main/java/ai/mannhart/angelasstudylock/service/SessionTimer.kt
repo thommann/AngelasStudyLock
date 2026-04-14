@@ -78,4 +78,24 @@ class SessionTimer {
         val inProgress = if (trackedSinceMs > 0L) (now - trackedSinceMs).coerceAtLeast(0L) else 0L
         return accumulatedMs + inProgress
     }
+
+    /**
+     * Return the portion of [activeSessionMs] that falls within the window
+     * `[windowStartMs, now]`.  Sessions (or frozen sessions) that ended before
+     * the window contribute 0.
+     */
+    fun activeSessionMsInWindow(windowStartMs: Long, now: Long): Long {
+        val total = activeSessionMs(now)
+        if (total <= 0L) return 0L
+        if (sessionStartMs <= 0L) return 0L
+        // Session started inside this window — use full value
+        if (sessionStartMs >= windowStartMs) return total
+        // Session started before this window
+        if (frozenByOverlay) {
+            if (lastFreezeMs <= 0L || lastFreezeMs <= windowStartMs) return 0L
+            return (lastFreezeMs - windowStartMs).coerceAtMost(total)
+        }
+        // Still running — clip to time elapsed since window start
+        return (now - windowStartMs).coerceAtMost(total).coerceAtLeast(0L)
+    }
 }
