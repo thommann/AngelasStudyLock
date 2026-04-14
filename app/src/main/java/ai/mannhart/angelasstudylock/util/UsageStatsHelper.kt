@@ -51,7 +51,7 @@ object UsageStatsHelper {
         lastQueryEndMs = System.currentTimeMillis()
     }
 
-    private fun getTodayStartMillis(): Long {
+    fun getTodayStartMillis(): Long {
         val zone = ZoneId.systemDefault()
         val resetTime = LocalDate.now().atTime(LocalTime.of(3, 0))
         return if (LocalTime.now().isBefore(LocalTime.of(3, 0))) {
@@ -61,29 +61,75 @@ object UsageStatsHelper {
         }
     }
 
-    private fun getHourStartMillis(): Long {
+    fun getHourStartMillis(): Long {
         val zone = ZoneId.systemDefault()
         val hourStart = LocalDate.now().atTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
         return hourStart.atZone(zone).toInstant().toEpochMilli()
     }
 
     fun getTotalBlockedUsageToday(context: Context, blockedPackages: List<String>): Duration {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val stats = usm.queryAndAggregateUsageStats(getTodayStartMillis(), System.currentTimeMillis())
-        var totalMs = 0L
-        for (pkg in blockedPackages) {
-            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
-        }
-        return Duration.ofMillis(totalMs)
+        return getBlockedUsageInWindow(context, blockedPackages, getTodayStartMillis())
     }
 
     fun getTotalBlockedUsageThisHour(context: Context, blockedPackages: List<String>): Duration {
+        return getBlockedUsageInWindow(context, blockedPackages, getHourStartMillis())
+    }
+
+    /**
+     * Compute total foreground time for [blockedPackages] within the window
+     * [windowStartMs, now] by iterating raw usage events.
+     *
+     * `queryAndAggregateUsageStats` returns `totalTimeInForeground` from whichever
+     * stats-interval bucket best fits the query range (usually DAILY). That value is
+     * NOT clipped to the query window, so an hourly query returns the whole day's
+     * foreground time — breaking hourly resets entirely. This method replaces it with
+     * precise per-event accounting.
+     *
+     * Only completed sessions (RESUMED→PAUSED pairs) are counted. Still-in-foreground
+     * sessions are intentionally excluded because [ai.mannhart.angelasstudylock.service.SessionTimer]
+     * handles the real-time in-progress projection separately.
+     */
+    private fun getBlockedUsageInWindow(
+        context: Context,
+        blockedPackages: List<String>,
+        windowStartMs: Long
+    ): Duration {
+        if (blockedPackages.isEmpty()) return Duration.ZERO
+
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val stats = usm.queryAndAggregateUsageStats(getHourStartMillis(), System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val blockedSet = blockedPackages.toSet()
+
+        // Look back before the window to catch sessions already in progress at window start.
+        val queryStartMs = (windowStartMs - 2L * 60L * 60L * 1000L).coerceAtLeast(0L)
+        val events = usm.queryEvents(queryStartMs, now)
+        val event = UsageEvents.Event()
+
+        // Last ACTIVITY_RESUMED timestamp per package (pending a matching PAUSED).
+        val foregroundSince = mutableMapOf<String, Long>()
         var totalMs = 0L
-        for (pkg in blockedPackages) {
-            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName !in blockedSet) continue
+
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    foregroundSince[event.packageName] = event.timeStamp
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    val resumedAt = foregroundSince.remove(event.packageName) ?: continue
+                    if (event.timeStamp > windowStartMs) {
+                        val clippedStart = resumedAt.coerceAtLeast(windowStartMs)
+                        totalMs += event.timeStamp - clippedStart
+                    }
+                }
+            }
         }
+
+        // Still-in-foreground sessions are NOT counted here — SessionTimer provides
+        // the real-time active-session projection.
+
         return Duration.ofMillis(totalMs)
     }
 }

@@ -16,6 +16,18 @@ class SessionTimer {
     var trackedPackage: String? = null
         private set
 
+    /** Absolute timestamp when the current session began (0 = no session). */
+    var sessionStartMs: Long = 0L
+        private set
+
+    /** Absolute timestamp when the session was last frozen by the overlay (0 = not frozen). */
+    var lastFreezeMs: Long = 0L
+        private set
+
+    /** Whether the session is currently frozen because the block overlay is showing. */
+    val isFrozen: Boolean
+        get() = frozenByOverlay
+
     private var trackedSinceMs: Long = 0L
     private var accumulatedMs: Long = 0L
     private var frozenByOverlay: Boolean = false
@@ -23,9 +35,11 @@ class SessionTimer {
     fun onBlockedForeground(pkg: String, now: Long) {
         if (trackedPackage != pkg) {
             trackedPackage = pkg
+            sessionStartMs = now
             trackedSinceMs = now
             accumulatedMs = 0L
             frozenByOverlay = false
+            lastFreezeMs = 0L
         } else if (trackedSinceMs == 0L && !frozenByOverlay) {
             trackedSinceMs = now
         }
@@ -33,9 +47,11 @@ class SessionTimer {
 
     fun onNotBlocked() {
         trackedPackage = null
+        sessionStartMs = 0L
         trackedSinceMs = 0L
         accumulatedMs = 0L
         frozenByOverlay = false
+        lastFreezeMs = 0L
     }
 
     fun onScreenOff(now: Long) {
@@ -51,6 +67,7 @@ class SessionTimer {
             trackedSinceMs = 0L
         }
         frozenByOverlay = true
+        lastFreezeMs = now
     }
 
     fun onOverlayDismissed() {
