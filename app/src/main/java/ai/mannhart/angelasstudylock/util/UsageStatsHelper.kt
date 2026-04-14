@@ -51,7 +51,7 @@ object UsageStatsHelper {
         lastQueryEndMs = System.currentTimeMillis()
     }
 
-    private fun getTodayStartMillis(): Long {
+    fun getTodayStartMillis(): Long {
         val zone = ZoneId.systemDefault()
         val resetTime = LocalDate.now().atTime(LocalTime.of(3, 0))
         return if (LocalTime.now().isBefore(LocalTime.of(3, 0))) {
@@ -61,29 +61,98 @@ object UsageStatsHelper {
         }
     }
 
-    private fun getHourStartMillis(): Long {
+    fun getHourStartMillis(): Long {
         val zone = ZoneId.systemDefault()
         val hourStart = LocalDate.now().atTime(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
         return hourStart.atZone(zone).toInstant().toEpochMilli()
     }
 
     fun getTotalBlockedUsageToday(context: Context, blockedPackages: List<String>): Duration {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val stats = usm.queryAndAggregateUsageStats(getTodayStartMillis(), System.currentTimeMillis())
-        var totalMs = 0L
-        for (pkg in blockedPackages) {
-            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
-        }
-        return Duration.ofMillis(totalMs)
+        return getBlockedUsageInWindow(context, blockedPackages, getTodayStartMillis())
     }
 
     fun getTotalBlockedUsageThisHour(context: Context, blockedPackages: List<String>): Duration {
+        return getBlockedUsageInWindow(context, blockedPackages, getHourStartMillis())
+    }
+
+    /**
+     * Compute total foreground time for [blockedPackages] within the window
+     * [windowStartMs, now] by iterating raw usage events.
+     *
+     * `queryAndAggregateUsageStats` returns `totalTimeInForeground` from whichever
+     * stats-interval bucket best fits the query range (usually DAILY). That value is
+     * NOT clipped to the query window, so an hourly query returns the whole day's
+     * foreground time — breaking hourly resets entirely. This method replaces it with
+     * precise per-event accounting.
+     *
+     * Only completed sessions (RESUMED→PAUSED pairs) are counted. Still-in-foreground
+     * sessions are intentionally excluded because [ai.mannhart.angelasstudylock.service.SessionTimer]
+     * handles the real-time in-progress projection separately.
+     */
+    private fun getBlockedUsageInWindow(
+        context: Context,
+        blockedPackages: List<String>,
+        windowStartMs: Long
+    ): Duration {
+        if (blockedPackages.isEmpty()) return Duration.ZERO
+
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val stats = usm.queryAndAggregateUsageStats(getHourStartMillis(), System.currentTimeMillis())
-        var totalMs = 0L
-        for (pkg in blockedPackages) {
-            totalMs += stats[pkg]?.totalTimeInForeground ?: 0L
+        val now = System.currentTimeMillis()
+        val blockedSet = blockedPackages.toSet()
+
+        // Look back before the window to catch sessions already in progress at window start.
+        // A session that started more than 2 hours before the window boundary will miss its
+        // RESUMED event and won't be counted. This is acceptable because the app's limits are
+        // hourly/daily, so sessions that long are already well past any blocking threshold.
+        val queryStartMs = (windowStartMs - 2L * 60L * 60L * 1000L).coerceAtLeast(0L)
+        val events = usm.queryEvents(queryStartMs, now)
+        val event = UsageEvents.Event()
+
+        val rawEvents = mutableListOf<Triple<Int, String, Long>>()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val pkg = event.packageName ?: continue
+            rawEvents.add(Triple(event.eventType, pkg, event.timeStamp))
         }
+
+        return computeUsageFromEvents(rawEvents, blockedSet, windowStartMs)
+    }
+
+    /**
+     * Pure computation: given a list of (eventType, packageName, timestamp) triples,
+     * compute total foreground time for [blockedPackages] within [windowStartMs, ∞).
+     *
+     * Extracted from [getBlockedUsageInWindow] so the clipping logic is unit-testable
+     * without Android framework dependencies.
+     */
+    internal fun computeUsageFromEvents(
+        events: List<Triple<Int, String, Long>>,
+        blockedPackages: Set<String>,
+        windowStartMs: Long
+    ): Duration {
+        val foregroundSince = mutableMapOf<String, Long>()
+        var totalMs = 0L
+
+        for ((eventType, pkg, timestamp) in events) {
+            if (pkg !in blockedPackages) continue
+
+            when (eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    foregroundSince[pkg] = timestamp
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    val resumedAt = foregroundSince.remove(pkg) ?: continue
+                    if (timestamp > windowStartMs) {
+                        val clippedStart = resumedAt.coerceAtLeast(windowStartMs)
+                        totalMs += timestamp - clippedStart
+                    }
+                }
+            }
+        }
+
+        // Still-in-foreground sessions are NOT counted here — SessionTimer provides
+        // the real-time active-session projection.
+
         return Duration.ofMillis(totalMs)
     }
 }

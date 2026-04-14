@@ -42,9 +42,10 @@ class AppMonitorService : Service() {
     @Inject lateinit var usagePreferences: UsagePreferences
     @Inject lateinit var quoteDao: QuoteDao
 
-    // Session state is owned by SessionTimer. All access to the timer, screenOn, consumption,
-    // and frozen-usage fields is guarded by stateMutex so the receiver coroutine and the
-    // monitor-loop coroutine don't race.
+    // Session state is owned by SessionTimer. Access to the timer, screenOn, and consumption
+    // fields is guarded by stateMutex so the receiver coroutine and the monitor-loop coroutine
+    // don't race. The frozen-usage fields (frozen*) are only accessed from the monitoring loop
+    // coroutine so they don't need mutex protection.
     private val stateMutex = Mutex()
     private val sessionTimer = SessionTimer()
     @Volatile private var screenOn: Boolean = true
@@ -59,9 +60,13 @@ class AppMonitorService : Service() {
     private var consumptionStartMs: Long = 0L
     private var minutesConsumedThisSession: Int = 0
 
-    // Freeze recorded usage when overlay shows so OS counter growth is ignored
+    // Freeze recorded usage when overlay shows so OS counter growth is ignored.
+    // The frozenAt* fields record which time-window the values belong to so they
+    // can be invalidated when the hour or day boundary crosses while frozen.
     private var frozenRecordedTodayMs: Long = -1L
     private var frozenRecordedThisHourMs: Long = -1L
+    private var frozenAtDayStartMs: Long = -1L
+    private var frozenAtHourStartMs: Long = -1L
 
     // Notification dedup
     private var lastNotificationText: String = ""
@@ -181,7 +186,14 @@ class AppMonitorService : Service() {
         val now = System.currentTimeMillis()
         val isOverlayShowing = overlayManager?.isShowing() == true
 
+        // Time-window boundaries — computed before the mutex so the windowed
+        // session values can be captured atomically with the timer mutation.
+        val hourStartMs = UsageStatsHelper.getHourStartMillis()
+        val dayStartMs = UsageStatsHelper.getTodayStartMillis()
+
         val activeSessionMs: Long
+        val sessionMsInDay: Long
+        val sessionMsInHour: Long
         stateMutex.withLock {
             if (isOverlayShowing) {
                 sessionTimer.onOverlayShown(now)
@@ -190,28 +202,46 @@ class AppMonitorService : Service() {
                 sessionTimer.onBlockedForeground(foregroundPkg, now)
             }
             activeSessionMs = sessionTimer.activeSessionMs(now)
+            sessionMsInDay = sessionTimer.activeSessionMsInWindow(dayStartMs, now)
+            sessionMsInHour = sessionTimer.activeSessionMsInWindow(hourStartMs, now)
         }
 
         // Check schedule block
         val inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow()
 
         // Get usage stats across ALL blocked apps — freeze while overlay is showing,
-        // since the blocked app is still technically in foreground and the OS keeps counting
+        // since the blocked app is still technically in foreground and the OS keeps counting.
         val rawRecordedTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val rawRecordedThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
 
         val recordedTodayMs: Long
         val recordedThisHourMs: Long
         if (isOverlayShowing && frozenRecordedTodayMs >= 0) {
-            recordedTodayMs = frozenRecordedTodayMs
-            recordedThisHourMs = frozenRecordedThisHourMs
+            // Use frozen values only if they belong to the current time window.
+            // When the hour or day rolls over while the overlay is showing, the
+            // frozen value from the old window must be discarded and re-frozen
+            // with the new window's raw value so subsequent ticks stay frozen.
+            if (frozenAtDayStartMs == dayStartMs) {
+                recordedTodayMs = frozenRecordedTodayMs
+            } else {
+                recordedTodayMs = rawRecordedTodayMs
+                frozenRecordedTodayMs = rawRecordedTodayMs
+                frozenAtDayStartMs = dayStartMs
+            }
+            if (frozenAtHourStartMs == hourStartMs) {
+                recordedThisHourMs = frozenRecordedThisHourMs
+            } else {
+                recordedThisHourMs = rawRecordedThisHourMs
+                frozenRecordedThisHourMs = rawRecordedThisHourMs
+                frozenAtHourStartMs = hourStartMs
+            }
         } else {
             recordedTodayMs = rawRecordedTodayMs
             recordedThisHourMs = rawRecordedThisHourMs
         }
 
-        val usedMinutesToday = (recordedTodayMs + activeSessionMs) / 60_000
-        val usedMinutesThisHour = (recordedThisHourMs + activeSessionMs) / 60_000
+        val usedMinutesToday = (recordedTodayMs + sessionMsInDay) / 60_000
+        val usedMinutesThisHour = (recordedThisHourMs + sessionMsInHour) / 60_000
 
         val dailyExceeded = usedMinutesToday >= dailyLimit
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
@@ -245,6 +275,8 @@ class AppMonitorService : Service() {
                 if (frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
+                    frozenAtDayStartMs = dayStartMs
+                    frozenAtHourStartMs = hourStartMs
                 }
                 val reason = "Blocked by schedule"
                 mainHandler.post {
@@ -296,6 +328,8 @@ class AppMonitorService : Service() {
                 if (frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
+                    frozenAtDayStartMs = dayStartMs
+                    frozenAtHourStartMs = hourStartMs
                 }
                 val reason = when {
                     hourlyExceeded && dailyExceeded -> "Hourly and daily limits reached"
@@ -320,6 +354,8 @@ class AppMonitorService : Service() {
     private fun resetFrozenUsage() {
         frozenRecordedTodayMs = -1L
         frozenRecordedThisHourMs = -1L
+        frozenAtDayStartMs = -1L
+        frozenAtHourStartMs = -1L
     }
 
     private fun resetConsumption() {
