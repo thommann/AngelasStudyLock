@@ -25,6 +25,8 @@ import ai.mannhart.angelasstudylock.data.db.QuoteDao
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.repository.BlockConfigRepository
+import ai.mannhart.angelasstudylock.shared.AlbumPaths
+import ai.mannhart.angelasstudylock.shared.SeedData
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -92,16 +94,7 @@ object DatabaseModule {
                 val quoteCount = quoteCursor.getInt(0)
                 quoteCursor.close()
                 if (quoteCount == 0) {
-                    val defaultQuotes = listOf(
-                        "The secret of getting ahead is getting started. — Mark Twain",
-                        "It does not matter how slowly you go as long as you do not stop. — Confucius",
-                        "Success is the sum of small efforts repeated day in and day out. — Robert Collier",
-                        "The only way to do great work is to love what you do. — Steve Jobs",
-                        "Education is the most powerful weapon which you can use to change the world. — Nelson Mandela",
-                        "The future belongs to those who believe in the beauty of their dreams. — Eleanor Roosevelt",
-                        "Don't watch the clock; do what it does. Keep going. — Sam Levenson",
-                        "Study hard what interests you the most in the most undisciplined, irreverent and original manner possible. — Richard Feynman"
-                    )
+                    val defaultQuotes = SeedData.quotes
                     for (quote in defaultQuotes) {
                         val values = ContentValues().apply { put("text", quote) }
                         db.insert("quotes", SQLiteDatabase.CONFLICT_IGNORE, values)
@@ -117,8 +110,8 @@ object DatabaseModule {
                     // Save seed images to anki_media for image-based questions
                     val mediaDir = AnkiImporter.getMediaDir(context)
                     val seedImages = mapOf(
-                        "app_logo.png" to R.drawable.ic_launcher_foreground,
-                        "lock_icon.png" to R.drawable.ic_lock
+                        SeedData.APP_LOGO_IMAGE to R.drawable.ic_launcher_foreground,
+                        SeedData.LOCK_ICON_IMAGE to R.drawable.ic_lock
                     )
                     for ((filename, resId) in seedImages) {
                         val file = File(mediaDir, filename)
@@ -136,52 +129,12 @@ object DatabaseModule {
                             }
                         }
                     }
-                    val mediaPath = mediaDir.absolutePath
-
-                    // Seed questions with hierarchical albums (album::sub-album)
-                    val questions = listOf(
-                        Triple("What is the capital of France?", "Paris", "Science::Geography"),
-                        Triple("What is the largest planet in our solar system?", "Jupiter", "Science::Geography"),
-                        Triple("What is 7 × 8?", "56", "Science::Math"),
-                        Triple("What is the square root of 144?", "12", "Science::Math"),
-                        Triple("What is the chemical symbol for water?", "H₂O", "Science::Chemistry"),
-                        Triple("What is the powerhouse of the cell?", "Mitochondria", "Science::Biology"),
-                        Triple("What is the speed of light in km/s (approx)?", "300,000 km/s", "Science::Physics"),
-                        Triple("Who wrote 'Romeo and Juliet'?", "William Shakespeare", "Humanities::Literature"),
-                        Triple("In which year did World War II end?", "1945", "Humanities::History"),
-                        Triple("Who painted the Mona Lisa?", "Leonardo da Vinci", "Humanities::Art"),
-                        Triple(
-                            "What app does this logo belong to?<br><img src=\"file://$mediaPath/app_logo.png\">",
-                            "Angela's Study Lock",
-                            "App::Visual"
-                        ),
-                        Triple(
-                            "What does this icon represent in the app?<br><img src=\"file://$mediaPath/lock_icon.png\">",
-                            "The Lock tab — where you configure app blocking, limits, and schedules",
-                            "App::Visual"
-                        ),
-                        Triple(
-                            "What is the longest river in South America?",
-                            "The Amazon River (approximately 6,400 km)",
-                            "Science::Geography::South American Physical Features"
-                        ),
-                        Triple(
-                            "What was the significance of the Treaty of Westphalia?",
-                            "It established the principle of state sovereignty in international relations",
-                            "Humanities::History::European Diplomatic History and International Relations"
-                        ),
-                    )
+                    // Seed questions with hierarchical albums (album::sub-album), shared with the web app
+                    val questions = SeedData.sampleQuestions("file://${mediaDir.absolutePath}/")
 
                     // Create albums for each unique path (including parents)
                     val albumIds = mutableMapOf<String, Long>()
-                    val allAlbumNames = mutableSetOf<String>()
-                    for (topic in questions.map { it.third }.distinct()) {
-                        val parts = topic.split("::")
-                        for (i in parts.indices) {
-                            allAlbumNames.add(parts.take(i + 1).joinToString("::"))
-                        }
-                    }
-                    for (name in allAlbumNames.sorted()) {
+                    for (name in AlbumPaths.withParents(questions.map { it.album }.toTypedArray())) {
                         val albumValues = ContentValues().apply {
                             put("name", name)
                             put("createdAt", System.currentTimeMillis())
@@ -189,11 +142,11 @@ object DatabaseModule {
                         albumIds[name] = db.insert("albums", SQLiteDatabase.CONFLICT_IGNORE, albumValues)
                     }
                     val now = System.currentTimeMillis()
-                    for ((q: String, a: String, t: String) in questions) {
+                    for (sample in questions) {
                         val values = ContentValues().apply {
-                            put("questionText", q)
-                            put("answerText", a)
-                            put("albumId", albumIds[t])
+                            put("questionText", sample.question)
+                            put("answerText", sample.answer)
+                            put("albumId", albumIds[sample.album])
                             put("albumBucket", "NEVER_ASKED")
                             put("correctCount", 0)
                             put("isFlagged", 0)

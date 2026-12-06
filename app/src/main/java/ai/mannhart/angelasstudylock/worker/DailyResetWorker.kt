@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.worker
 
+import ai.mannhart.angelasstudylock.shared.Defaults
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -33,10 +34,10 @@ class DailyResetWorker @AssistedInject constructor(
 
         fun schedule(context: Context) {
             val now = LocalDateTime.now()
-            val nextReset = if (now.toLocalTime().isBefore(LocalTime.of(3, 0))) {
-                LocalDate.now().atTime(3, 0)
+            val nextReset = if (now.toLocalTime().isBefore(LocalTime.of(Defaults.DAY_RESET_HOUR, 0))) {
+                LocalDate.now().atTime(Defaults.DAY_RESET_HOUR, 0)
             } else {
-                LocalDate.now().plusDays(1).atTime(3, 0)
+                LocalDate.now().plusDays(1).atTime(Defaults.DAY_RESET_HOUR, 0)
             }
             val delay = Duration.between(now, nextReset)
 

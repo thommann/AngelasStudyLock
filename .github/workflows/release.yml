@@ -13,6 +13,10 @@ on:
     branches: [main]
     tags:
       - "v*"
+    # Changes to the web app alone don't need a new APK (path filters don't apply to tag pushes)
+    paths-ignore:
+      - "web/**"
+      - ".github/workflows/pages.yml"
 
 concurrency:
   group: release-${{ github.ref }}

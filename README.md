@@ -1,6 +1,27 @@
 # Angela's Study Lock
 
-An Android app that encourages studying by managing screen time through study-based rewards.
+An Android app that encourages studying by managing screen time through study-based rewards,
+plus a web version that also runs on iPhone and iPad.
+
+## Web version (iPhone, iPad, any browser)
+
+**[thommann.github.io/AngelasStudyLock](https://thommann.github.io/AngelasStudyLock/)**: on iPhone, open it in
+Safari, tap **Share → Add to Home Screen**, and launch it from the Home Screen. It then runs full screen,
+works offline, and Safari keeps its data. Everything is stored in the browser (IndexedDB), and
+*Questions → Backup* exports and restores it as a file.
+
+It has the same Study, Questions (albums, Anki `.apkg` import, rewards) and Lock tabs as the Android
+app. A web page cannot see or block other apps, so on the Lock tab you start a screen-time timer before
+using your apps. It counts against the daily and hourly limits and the block schedule, spends earned
+minutes, and shows the block screen when time is up. For a hard block on iOS, pair it with Screen Time.
+
+See [web/README.md](web/README.md) for how it is built.
+
+## Shared code
+
+`shared/` is a Kotlin Multiplatform module (JVM + JS) used by both apps: study status rules, question
+priority and cooldowns, rewards, limit and schedule rules, the 03:00 day reset, Anki note and cloze
+parsing, default settings, sample questions, quotes, and the colour palette.
 
 ## Building
 

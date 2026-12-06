@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.albums
 
+import ai.mannhart.angelasstudylock.shared.Defaults
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
@@ -213,11 +214,11 @@ class AlbumViewModel @Inject constructor(
 
     // --- Reward config ---
     data class RewardConfig(
-        val minutesPerCorrect: Int = 1,
-        val streakLength: Int = 10,
-        val streakBonus: Int = 10,
-        val wrongCooldownMinutes: Int = 5,
-        val correctCooldownMinutes: Int = 10
+        val minutesPerCorrect: Int = Defaults.MINUTES_PER_CORRECT,
+        val streakLength: Int = Defaults.STREAK_LENGTH,
+        val streakBonus: Int = Defaults.STREAK_BONUS,
+        val wrongCooldownMinutes: Int = Defaults.WRONG_COOLDOWN_MINUTES,
+        val correctCooldownMinutes: Int = Defaults.CORRECT_COOLDOWN_MINUTES
     )
 
     val rewardState = combine(
@@ -288,9 +289,9 @@ class AlbumViewModel @Inject constructor(
 
     fun resetQuestions() {
         viewModelScope.launch {
-            usageRepository.setMinutesPerCorrect(1)
-            usageRepository.setStreakLength(10)
-            usageRepository.setStreakBonus(10)
+            usageRepository.setMinutesPerCorrect(Defaults.MINUTES_PER_CORRECT)
+            usageRepository.setStreakLength(Defaults.STREAK_LENGTH)
+            usageRepository.setStreakBonus(Defaults.STREAK_BONUS)
             AppMonitorService.stop(context)
             context.deleteDatabase("studylock.db")
             val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)

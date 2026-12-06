@@ -1,5 +1,7 @@
 package ai.mannhart.angelasstudylock.data.datastore
 
+import ai.mannhart.angelasstudylock.shared.Rewards
+import ai.mannhart.angelasstudylock.shared.Defaults
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -30,13 +32,13 @@ class UsagePreferences @Inject constructor(
         val STREAK_LENGTH = intPreferencesKey("streak_length")
         val STREAK_BONUS = intPreferencesKey("streak_bonus")
 
-        const val DEFAULT_MINUTES_PER_CORRECT = 1
-        const val DEFAULT_STREAK_LENGTH = 10
-        const val DEFAULT_STREAK_BONUS = 10
+        const val DEFAULT_MINUTES_PER_CORRECT = Defaults.MINUTES_PER_CORRECT
+        const val DEFAULT_STREAK_LENGTH = Defaults.STREAK_LENGTH
+        const val DEFAULT_STREAK_BONUS = Defaults.STREAK_BONUS
         val WRONG_COOLDOWN_MINUTES = intPreferencesKey("wrong_cooldown_minutes")
         val CORRECT_COOLDOWN_MINUTES = intPreferencesKey("correct_cooldown_minutes")
-        const val DEFAULT_WRONG_COOLDOWN = 5
-        const val DEFAULT_CORRECT_COOLDOWN = 10
+        const val DEFAULT_WRONG_COOLDOWN = Defaults.WRONG_COOLDOWN_MINUTES
+        const val DEFAULT_CORRECT_COOLDOWN = Defaults.CORRECT_COOLDOWN_MINUTES
     }
 
     val earnedMinutes: Flow<Int> = dataStore.data.map { it[EARNED_MINUTES] ?: 0 }
@@ -79,23 +81,23 @@ class UsagePreferences @Inject constructor(
     }
 
     suspend fun setMinutesPerCorrect(minutes: Int) {
-        dataStore.edit { it[MINUTES_PER_CORRECT] = minutes.coerceAtLeast(1) }
+        dataStore.edit { it[MINUTES_PER_CORRECT] = Rewards.clampMinutesPerCorrect(minutes) }
     }
 
     suspend fun setStreakLength(length: Int) {
-        dataStore.edit { it[STREAK_LENGTH] = length.coerceAtLeast(2) }
+        dataStore.edit { it[STREAK_LENGTH] = Rewards.clampStreakLength(length) }
     }
 
     suspend fun setStreakBonus(bonus: Int) {
-        dataStore.edit { it[STREAK_BONUS] = bonus.coerceAtLeast(1) }
+        dataStore.edit { it[STREAK_BONUS] = Rewards.clampStreakBonus(bonus) }
     }
 
     suspend fun setWrongCooldownMinutes(minutes: Int) {
-        dataStore.edit { it[WRONG_COOLDOWN_MINUTES] = minutes.coerceAtLeast(0) }
+        dataStore.edit { it[WRONG_COOLDOWN_MINUTES] = Rewards.clampCooldown(minutes) }
     }
 
     suspend fun setCorrectCooldownMinutes(minutes: Int) {
-        dataStore.edit { it[CORRECT_COOLDOWN_MINUTES] = minutes.coerceAtLeast(0) }
+        dataStore.edit { it[CORRECT_COOLDOWN_MINUTES] = Rewards.clampCooldown(minutes) }
     }
 
     suspend fun resetDaily() {

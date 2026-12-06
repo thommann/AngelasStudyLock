@@ -4,6 +4,8 @@
 
 Angela's Study Lock is an Android app that manages screen time based on study activity. Built with Kotlin, Jetpack Compose, Room, DataStore, WorkManager, and Hilt.
 
+There is also a web version (`web/`, for iOS and browsers), published to GitHub Pages. Logic, defaults, seed data and the palette that both apps need live in the Kotlin Multiplatform module `shared/` (JVM target for Android, JS target for the web). Put new platform-independent rules there rather than duplicating them.
+
 ## Build & run
 
 ```bash
@@ -11,6 +13,12 @@ Angela's Study Lock is an Android app that manages screen time based on study ac
 ./gradlew assembleRelease        # signed release build
 ./gradlew test                   # unit tests
 ./gradlew connectedAndroidTest   # instrumented tests
+./gradlew :shared:allTests       # shared module tests (JVM + JS)
+
+# Web app: compile shared/ to web/js/shared/, test, serve locally
+./gradlew :shared:buildWeb
+node --test web/tests/*.test.mjs
+python3 -m http.server -d web 8000   # http://localhost:8000
 ```
 
 ## CI/CD
@@ -23,6 +31,11 @@ GitHub Actions workflows in `.github/workflows/`:
   - Push to `main` (or manual run without version): increases the patch of the highest `vX.Y.Z` tag and tags the release with it (e.g. `v1.1.2` → `v1.1.3`)
   - Minor/major bumps only via tag push (e.g. `git tag v1.2.0`); later pushes to `main` continue from there (`v1.2.1`, …)
   - versionCode is the workflow run number
+
+- **pages.yml** — Builds the web app (`web/` + `shared/` compiled to JS) and deploys it to GitHub Pages
+  - Triggers: push to `main` touching `web/`, `shared/` or the Gradle build, or manual
+  - Pages must use "GitHub Actions" as its source (Settings → Pages)
+  - `release.yml` skips pushes that only change `web/`
 
 ### Deploying
 
@@ -48,6 +61,10 @@ git push origin v1.0.0
 
 - `app/release-keystore.jks` — release signing keystore (not committed)
 - `app/schemas/` — Room schema exports (not committed)
+- `shared/src/commonMain/` — code shared by Android and web (`@JsExport`ed for JavaScript)
+- `web/js/kotlin.js` — the web app's entry point to the shared module
+- `web/js/shared/` — shared module compiled to JS (generated, not committed)
+- `web/vendor/` — JSZip and sql.js for Anki import in the browser
 
 ## Debugging
 

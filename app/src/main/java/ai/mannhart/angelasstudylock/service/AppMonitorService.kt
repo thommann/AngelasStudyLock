@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.service
 
+import ai.mannhart.angelasstudylock.shared.LockRules
 import ai.mannhart.angelasstudylock.R
 import android.app.Notification
 import android.app.NotificationManager
@@ -278,7 +279,7 @@ class AppMonitorService : Service() {
                     frozenAtDayStartMs = dayStartMs
                     frozenAtHourStartMs = hourStartMs
                 }
-                val reason = "Blocked by schedule"
+                val reason = LockRules.SCHEDULE_BLOCK_REASON
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,
@@ -331,11 +332,9 @@ class AppMonitorService : Service() {
                     frozenAtDayStartMs = dayStartMs
                     frozenAtHourStartMs = hourStartMs
                 }
-                val reason = when {
-                    hourlyExceeded && dailyExceeded -> "Hourly and daily limits reached"
-                    hourlyExceeded -> "Hourly limit reached: ${usedMinutesThisHour}m / ${hourlyLimit}m"
-                    else -> "Daily limit reached: ${usedMinutesToday}m / ${dailyLimit}m"
-                }
+                val reason = LockRules.blockReason(
+                    usedMinutesToday.toInt(), dailyLimit, usedMinutesThisHour.toInt(), hourlyLimit
+                ) ?: ""
                 mainHandler.post {
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,

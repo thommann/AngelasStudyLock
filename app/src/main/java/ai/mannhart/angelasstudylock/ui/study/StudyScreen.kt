@@ -1,5 +1,7 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import ai.mannhart.angelasstudylock.shared.Defaults
+import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -100,7 +102,7 @@ fun StudyScreen(
                 val filterLabel = when {
                     selectedCount == 0 -> "All Albums"
                     selectedCount == 1 -> state.albums.find { it.id in state.selectedAlbumIds }
-                        ?.name?.split("::")?.last()?.trim() ?: "1 album"
+                        ?.name?.let(AlbumPaths::leafName) ?: "1 album"
                     else -> "$selectedCount albums"
                 }
 
@@ -157,13 +159,12 @@ fun StudyScreen(
                         val sorted = state.albums.sortedBy { it.name.lowercase() }
                         val childIdsMap = remember(sorted) {
                             sorted.associate { a ->
-                                a.id to sorted.filter { it.name.startsWith("${a.name}::") }.map { it.id }.toSet()
+                                a.id to sorted.filter { AlbumPaths.isDescendant(it.name, a.name) }.map { it.id }.toSet()
                             }
                         }
                         for (album in sorted) {
-                            val parts = album.name.split("::")
-                            val leaf = parts.last().trim()
-                            val depth = parts.size - 1
+                            val leaf = AlbumPaths.leafName(album.name)
+                            val depth = AlbumPaths.depth(album.name)
                             val childrenIds = childIdsMap[album.id] ?: emptySet()
                             val hasChildren = childrenIds.isNotEmpty()
                             val childIds = childrenIds + album.id
@@ -254,7 +255,7 @@ fun StudyScreen(
                     // Album, topic, and status row — single line, no wrapping
                     // Priority: status (always full) > album (shrink 2nd) > topic (shrink 1st)
                     val albumName = state.albums.find { it.id == question.albumId }
-                        ?.name?.split("::")?.last()?.trim()
+                        ?.name?.let(AlbumPaths::leafName)
                     val hasAlbum = albumName != null
 
                     Row(
@@ -445,12 +446,7 @@ private fun FlagDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    val reasons = listOf(
-        "Mistake in question/answer",
-        "Wrong topic group",
-        "Duplicate question",
-        "Other"
-    )
+    val reasons = Defaults.flagReasons.toList()
     var selectedReason by remember { mutableStateOf("") }
     var customReason by remember { mutableStateOf("") }
 
@@ -476,7 +472,7 @@ private fun FlagDialog(
                         Text(reason, fontSize = 13.sp)
                     }
                 }
-                if (selectedReason == "Other") {
+                if (selectedReason == Defaults.FLAG_REASON_OTHER) {
                     Spacer(modifier = Modifier.height(8.dp))
                     TextField(
                         value = customReason,
@@ -490,10 +486,10 @@ private fun FlagDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val reason = if (selectedReason == "Other") customReason else selectedReason
+                    val reason = if (selectedReason == Defaults.FLAG_REASON_OTHER) customReason else selectedReason
                     if (reason.isNotBlank()) onConfirm(reason)
                 },
-                enabled = selectedReason.isNotBlank() && (selectedReason != "Other" || customReason.isNotBlank())
+                enabled = selectedReason.isNotBlank() && (selectedReason != Defaults.FLAG_REASON_OTHER || customReason.isNotBlank())
             ) {
                 Text("Flag")
             }

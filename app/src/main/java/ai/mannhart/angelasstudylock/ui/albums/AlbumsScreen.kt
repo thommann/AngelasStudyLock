@@ -1,5 +1,7 @@
 package ai.mannhart.angelasstudylock.ui.albums
 
+import ai.mannhart.angelasstudylock.shared.Rewards
+import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -161,7 +163,7 @@ private fun buildTree(
     data class AlbumInfo(val album: Album, val parts: List<String>, val count: Int)
 
     val infos = albums.map { album ->
-        AlbumInfo(album, album.name.split("::").map { it.trim() }, counts[album.id] ?: 0)
+        AlbumInfo(album, album.name.split(AlbumPaths.SEPARATOR).map { it.trim() }, counts[album.id] ?: 0)
     }.sortedBy { it.album.name.lowercase() }
 
     fun buildLevel(items: List<AlbumInfo>, depth: Int): List<TreeNode> {
@@ -173,7 +175,7 @@ private fun buildTree(
             TreeNode(
                 album = exactMatch?.album,
                 displayName = name,
-                fullPath = group.first().parts.take(depth + 1).joinToString("::"),
+                fullPath = group.first().parts.take(depth + 1).joinToString(AlbumPaths.SEPARATOR),
                 ownCount = exactMatch?.count ?: 0,
                 children = children,
                 ownStatusCounts = exactMatch?.album?.id?.let { statusCounts[it] } ?: emptyMap()
@@ -584,7 +586,7 @@ private fun AlbumDetailView(
             Spacer(modifier = Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title.split("::").last().trim(),
+                    text = AlbumPaths.leafName(title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -948,7 +950,7 @@ private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, su
         Text(text = label, fontSize = 14.sp, modifier = Modifier.width(80.dp))
         OutlinedTextField(
             value = if (isEditing) textValue else value.toString(),
-            onValueChange = { text -> textValue = text.filter { it.isDigit() }; textValue.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) } },
+            onValueChange = { text -> textValue = text.filter { it.isDigit() }; textValue.toIntOrNull()?.let { onValueChange(Rewards.clampLimit(it)) } },
             modifier = Modifier.width(100.dp).onFocusChanged { state ->
                 if (state.isFocused) { isEditing = true; textValue = "" }
                 else { isEditing = false; if (textValue.isBlank()) textValue = value.toString() }
