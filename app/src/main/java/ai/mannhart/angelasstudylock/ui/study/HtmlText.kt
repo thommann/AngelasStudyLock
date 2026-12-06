@@ -19,7 +19,8 @@ fun HtmlText(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontSize: TextUnit = 16.sp,
-    textAlignment: Int = android.view.View.TEXT_ALIGNMENT_CENTER
+    textAlignment: Int = android.view.View.TEXT_ALIGNMENT_CENTER,
+    bold: Boolean = false
 ) {
     val hasHtml = html.contains('<') || html.contains("file://")
 
@@ -29,6 +30,7 @@ fun HtmlText(
             modifier = modifier,
             color = color,
             fontSize = fontSize,
+            fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null,
             textAlign = if (textAlignment == android.view.View.TEXT_ALIGNMENT_CENTER)
                 androidx.compose.ui.text.style.TextAlign.Center else null
         )
@@ -46,6 +48,8 @@ fun HtmlText(
                 }
             },
             update = { textView ->
+                textView.textAlignment = textAlignment
+                textView.setTypeface(null, if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
                 fun renderHtml() {
                     val imageGetter = Html.ImageGetter { source ->
                         try {

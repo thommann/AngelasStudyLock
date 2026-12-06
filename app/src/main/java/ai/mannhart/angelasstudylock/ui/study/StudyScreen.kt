@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import ai.mannhart.angelasstudylock.shared.CardLayout
 import ai.mannhart.angelasstudylock.shared.Defaults
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.compose.foundation.BorderStroke
@@ -325,14 +326,37 @@ fun StudyScreen(
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
                                     shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    HtmlText(
-                                        html = question.answerText,
+                                    Column(
                                         modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        fontSize = 16.sp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                "Correct answer",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        HtmlText(
+                                            html = question.answerText,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            fontSize = 22.sp,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            bold = true
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(24.dp))
                             }
@@ -341,7 +365,11 @@ fun StudyScreen(
                                 html = question.questionText,
                                 modifier = Modifier.fillMaxWidth(),
                                 fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                // Multiple-choice options line up on the left
+                                textAlignment = if (CardLayout.hasAnswerOptions(question.questionText))
+                                    android.view.View.TEXT_ALIGNMENT_VIEW_START
+                                else android.view.View.TEXT_ALIGNMENT_CENTER
                             )
                         }
                     }

@@ -135,7 +135,14 @@ textarea { resize: vertical; }
   justify-content: center; text-align: center; gap: 24px; font-size: 18px;
 }
 .question.revealed { justify-content: flex-start; }
-.answer { background: var(--accent-dark); border-radius: 12px; padding: 16px; font-size: 16px; }
+.answer {
+  background: var(--accent-dark); border: 2px solid var(--accent); border-radius: 12px; padding: 16px;
+  font-size: 22px; font-weight: 700;
+}
+.answer-label {
+  display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px;
+  color: var(--text); font-size: 14px; font-weight: 700; opacity: 0.85;
+}
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions .btn:not(.grow) { flex: 1; }
 .earned {

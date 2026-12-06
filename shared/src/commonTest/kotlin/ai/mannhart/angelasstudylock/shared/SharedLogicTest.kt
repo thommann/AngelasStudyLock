@@ -121,6 +121,15 @@ class SharedLogicTest {
     }
 
     @Test
+    fun answerOptionsAreDetected() {
+        assertTrue(CardLayout.hasAnswerOptions("<div>Q?</div><div class=\"opts\">a) x<br>b) y</div>"))
+        assertTrue(CardLayout.hasAnswerOptions("Which?\nA. one\nB. two"))
+        assertTrue(CardLayout.hasAnswerOptions("<ul><li>x</li><li>y</li></ul>"))
+        assertFalse(CardLayout.hasAnswerOptions("What is the capital of France?"))
+        assertFalse(CardLayout.hasAnswerOptions("a) only one option"))
+    }
+
+    @Test
     fun fallbackDeck() {
         assertEquals("Bio", AnkiNotes.fallbackDeckName(arrayOf("Default", "Bio")))
         assertEquals("Default", AnkiNotes.fallbackDeckName(arrayOf("Default")))

@@ -4,7 +4,7 @@
 import * as S from './store.js';
 import { requestPersistence } from './db.js';
 import {
-  Defaults, AlbumPaths, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
+  Defaults, AlbumPaths, CardLayout, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
 } from './kotlin.js';
 import { icon } from './icons.js';
 import { richHtml, hydrateMedia, escapeHtml, forgetMedia } from './html.js';
@@ -127,8 +127,9 @@ function studyView() {
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
       <article class="card question${st.revealed ? ' revealed' : ''}">
-        ${st.revealed ? `<div class="answer rich">${richHtml(q.answerText)}</div>` : ''}
-        <div class="rich q-text">${richHtml(q.questionText)}</div>
+        ${st.revealed ? `<div class="answer"><div class="answer-label">${icon('check', 18)} Correct answer</div>
+          <div class="rich">${richHtml(q.answerText)}</div></div>` : ''}
+        <div class="rich q-text${CardLayout.hasAnswerOptions(q.questionText) ? ' left' : ''}">${richHtml(q.questionText)}</div>
       </article>
       <div class="actions">${st.revealed
         ? `<button class="btn outline warn" data-action="wrong">${icon('close', 20)} Wrong</button>
