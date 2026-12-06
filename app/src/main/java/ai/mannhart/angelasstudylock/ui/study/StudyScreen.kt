@@ -329,36 +329,16 @@ fun StudyScreen(
                                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                "Correct answer",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        // A list of options (correct ones highlighted) reads best
-                                        // left-aligned at normal size; a short answer big and bold.
+                                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                                        // A list of options (correct ones highlighted) reads best at
+                                        // normal size; a short answer big and bold.
                                         val answerIsOptions = CardLayout.hasAnswerOptions(question.answerText)
                                         HtmlText(
                                             html = CardLayout.highlightCorrectOptions(question.answerText),
                                             modifier = Modifier.fillMaxWidth(),
                                             fontSize = if (answerIsOptions) 17.sp else 22.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            textAlignment = if (answerIsOptions) android.view.View.TEXT_ALIGNMENT_VIEW_START
-                                            else android.view.View.TEXT_ALIGNMENT_CENTER,
+                                            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START,
                                             bold = !answerIsOptions
                                         )
                                     }
@@ -371,10 +351,7 @@ fun StudyScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 fontSize = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                // Multiple-choice options line up on the left
-                                textAlignment = if (CardLayout.hasAnswerOptions(question.questionText))
-                                    android.view.View.TEXT_ALIGNMENT_VIEW_START
-                                else android.view.View.TEXT_ALIGNMENT_CENTER
+                                textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
                             )
                         }
                     }

@@ -132,19 +132,14 @@ textarea { resize: vertical; }
 .pill.status { background: var(--background-tertiary); color: var(--text-secondary); }
 .question {
   border-radius: 18px; padding: 24px; min-height: 42vh; display: flex; flex-direction: column;
-  justify-content: center; text-align: center; gap: 24px; font-size: 18px;
+  justify-content: center; text-align: left; gap: 24px; font-size: 18px;
 }
 .question.revealed { justify-content: flex-start; }
 .answer {
   background: var(--accent-dark); border: 2px solid var(--accent); border-radius: 12px; padding: 16px;
   font-size: 22px; font-weight: 700;
 }
-.answer.options { font-size: 17px; font-weight: 400; text-align: left; }
-.answer.options .answer-label { justify-content: flex-start; }
-.answer-label {
-  display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px;
-  color: var(--text); font-size: 14px; font-weight: 700; opacity: 0.85;
-}
+.answer.options { font-size: 17px; font-weight: 400; }
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions .btn:not(.grow) { flex: 1; }
 .earned {
@@ -156,11 +151,11 @@ textarea { resize: vertical; }
 
 /* rich question content */
 .rich { overflow-wrap: anywhere; }
-.rich img { max-width: 100%; height: auto; display: block; margin: 8px auto; }
+.rich img { max-width: 100%; height: auto; display: block; margin: 8px 0; }
 .rich.left { text-align: left; }
 .rich.left img { margin-left: 0; }
 .rich .plain, .plain { white-space: pre-wrap; }
-.rich table { margin: 0 auto; border-collapse: collapse; }
+.rich table { border-collapse: collapse; }
 .rich td, .rich th { border: 1px solid var(--border); padding: 4px 8px; }
 
 /* questions */

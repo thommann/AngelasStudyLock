@@ -125,6 +125,8 @@ class SharedLogicTest {
         assertTrue(CardLayout.hasAnswerOptions("<div>Q?</div><div class=\"opts\">a) x<br>b) y</div>"))
         assertTrue(CardLayout.hasAnswerOptions("Which?\nA. one\nB. two"))
         assertTrue(CardLayout.hasAnswerOptions("<ul><li>x</li><li>y</li></ul>"))
+        assertTrue(CardLayout.hasAnswerOptions("<div class=\"ln\">a)Gutta</div><div class=\"ln ok\">b)Kalzium</div>"))
+        assertFalse(CardLayout.hasAnswerOptions("z.B. Gutta<br>u.a. Kalzium"))
         assertFalse(CardLayout.hasAnswerOptions("What is the capital of France?"))
         assertFalse(CardLayout.hasAnswerOptions("a) only one option"))
     }

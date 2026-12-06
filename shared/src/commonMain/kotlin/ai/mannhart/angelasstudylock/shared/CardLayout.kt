@@ -13,8 +13,9 @@ object CardLayout {
     private val tag = Regex("""<[^>]*>""")
     private val nbsp = Regex("""&nbsp;|&#160;""", RegexOption.IGNORE_CASE)
 
-    /** A line that starts like an answer option: "a) …", "B. …", "(c) …", "1) …", "- …". */
-    private val optionLine = Regex("""^\s*(\(?[A-Za-z]\)|[A-Za-z][.)]|\(?\d{1,2}\)|\d{1,2}\.|[-•*–])\s+\S""")
+    /** A line that starts like an answer option: "a) …", "a)…", "B. …", "(c) …", "1) …", "- …". */
+    // After ")" a space is optional ("a)Text"); after "." or a bullet it is required, so "z.B." is no option.
+    private val optionLine = Regex("""^\s*(\(?([A-Za-z]|\d{1,2})\)\s*|([A-Za-z]|\d{1,2})\.\s+|[-•*–]\s+)\S""")
 
     /**
      * Whether [text] (plain text or HTML) lists answer options, such as a multiple-choice
