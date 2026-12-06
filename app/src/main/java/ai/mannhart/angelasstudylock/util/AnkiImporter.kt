@@ -142,16 +142,23 @@ object AnkiImporter {
         // Fallback deck name if cards table was empty/missing
         val fallbackDeck = AnkiNotes.fallbackDeckName(deckNames.values.toTypedArray())
 
-        data class ModelInfo(val fieldNames: List<String>, val isCloze: Boolean)
+        class ModelInfo(
+            val fieldNames: Array<String>,
+            val questionTemplates: Array<String>,
+            val answerTemplates: Array<String>,
+            val isCloze: Boolean,
+        )
         val models = mutableMapOf<String, ModelInfo>()
         for (key in modelsJson.keys()) {
             val model = modelsJson.getJSONObject(key)
             val flds = model.getJSONArray("flds")
-            val fieldNames = (0 until flds.length()).map {
-                flds.getJSONObject(it).getString("name")
-            }
+            val fieldNames = Array(flds.length()) { flds.getJSONObject(it).getString("name") }
+            val tmpls = model.optJSONArray("tmpls")
+            val count = tmpls?.length() ?: 0
+            val qfmts = Array(count) { tmpls!!.getJSONObject(it).optString("qfmt") }
+            val afmts = Array(count) { tmpls!!.getJSONObject(it).optString("afmt") }
             val isCloze = model.optInt("type", 0) == 1
-            models[key] = ModelInfo(fieldNames, isCloze)
+            models[key] = ModelInfo(fieldNames, qfmts, afmts, isCloze)
         }
 
         val mediaDir = getMediaDir(context)
@@ -170,7 +177,9 @@ object AnkiImporter {
             val fields = AnkiNotes.splitFields(fieldsRaw, mediaPrefix)
             val deckName = noteDeckMap[noteId] ?: fallbackDeck
 
-            val newQuestions = AnkiNotes.parseNote(fields, modelInfo.isCloze).map {
+            val newQuestions = AnkiNotes.parseNoteWithTemplates(
+                fields, modelInfo.fieldNames, modelInfo.questionTemplates, modelInfo.answerTemplates, modelInfo.isCloze
+            ).map {
                 Question(questionText = it.question, answerText = it.answer)
             }
 
