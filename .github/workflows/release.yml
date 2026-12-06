@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Version name (e.g. 1.2.3). Defaults to <last tag>-b<run number> if empty."
+        description: "Version name (e.g. 1.2.3). Defaults to the last version with the patch number increased."
         required: false
       release_notes:
         description: "Release notes. Auto-generated from commits if empty."
@@ -47,9 +47,17 @@ jobs:
           elif [[ -n "${{ inputs.version_name }}" ]]; then
             VERSION_NAME="${{ inputs.version_name }}"
           else
-            # Push to main / manual run without version: last tag + build number
-            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-b*' 2>/dev/null || echo "v0.0.0")
-            VERSION_NAME="${LAST_TAG#v}-b${{ github.run_number }}"
+            # Push to main / manual run without version: bump the patch of the highest
+            # vX.Y.Z tag. Minor/major bumps are done by pushing a tag (e.g. v1.3.0).
+            LAST_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
+            LAST_TAG="${LAST_TAG:-v0.0.0}"
+            if [[ "$(git rev-list -n1 "$LAST_TAG" 2>/dev/null)" == "$GITHUB_SHA" ]]; then
+              # This commit is already released under that tag (e.g. a re-run)
+              VERSION_NAME="${LAST_TAG#v}"
+            else
+              IFS=. read -r MAJOR MINOR PATCH <<< "${LAST_TAG#v}"
+              VERSION_NAME="${MAJOR}.${MINOR}.$((PATCH + 1))"
+            fi
           fi
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
@@ -69,7 +77,7 @@ jobs:
           if [[ -n "${{ inputs.release_notes }}" ]]; then
             echo '${{ inputs.release_notes }}' > release-notes.txt
           else
-            PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
+            PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD^ 2>/dev/null || echo "")
             if [[ -n "$PREV_TAG" ]]; then
               git log --oneline "$PREV_TAG"..HEAD > release-notes.txt
             else
@@ -92,11 +100,10 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$ASSET"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="$GITHUB_REF_NAME"
-            TITLE="Angela's Study Lock ${VERSION_NAME}"
           else
             TAG="v${VERSION_NAME}"
-            TITLE="Angela's Study Lock ${VERSION_NAME} (build ${{ github.run_number }})"
           fi
+          TITLE="Angela's Study Lock ${VERSION_NAME}"
           {
             echo "Signed release APK — download \`${ASSET}\` on the device, open it and allow installs from unknown sources."
             echo
