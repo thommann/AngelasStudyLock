@@ -25,7 +25,7 @@ function rows(db, sql) {
   return res.length ? res[0].values : [];
 }
 
-/** Parses an .apkg file into { questionsByDeck: Map<deck, {question, answer, sourceId, css}[]>, media, total }. */
+/** Parses an .apkg file into { questionsByDeck: Map<deck, {question, answer, css}[]>, media, total }. */
 export async function parseApkg(file) {
   await Promise.all([loadScript('vendor/jszip.min.js'), loadScript('vendor/sql-wasm.js')]);
   const zip = await window.JSZip.loadAsync(file);
@@ -70,7 +70,7 @@ export async function parseApkg(file) {
 
     const questionsByDeck = new Map();
     let total = 0;
-    for (const [id, guid, mid, flds] of rows(db, 'SELECT id, guid, mid, flds FROM notes')) {
+    for (const [id, mid, flds] of rows(db, 'SELECT id, mid, flds FROM notes')) {
       const model = models[String(mid)];
       if (!model) continue;
       const fields = AnkiNotes.splitFields(flds, MEDIA_PREFIX);
@@ -82,9 +82,7 @@ export async function parseApkg(file) {
       const deck = noteDeck.get(String(id)) || fallbackDeck;
       if (!questionsByDeck.has(deck)) questionsByDeck.set(deck, []);
       const css = CardDocument.sanitizeCss(model.css || '');
-      questionsByDeck.get(deck).push(...parsed.map((qa) => ({
-        question: qa.question, answer: qa.answer, sourceId: AnkiNotes.sourceId(String(guid), qa.ord), css,
-      })));
+      questionsByDeck.get(deck).push(...parsed.map((qa) => ({ question: qa.question, answer: qa.answer, css })));
       total += parsed.length;
     }
     return { questionsByDeck, media, total };

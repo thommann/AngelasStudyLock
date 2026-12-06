@@ -126,7 +126,7 @@ function studyView() {
     const albumName = albumLeaf(q.albumId);
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
-      <article class="card question${st.revealed ? ' revealed' : ''}" data-card></article>
+      <article class="card question" data-card></article>
       <div class="actions">${st.revealed
         ? `<button class="btn outline warn" data-action="wrong">${icon('close', 20)} Wrong</button>
            <button class="btn primary" data-action="correct">${icon('check', 20)} Correct</button>`
@@ -487,19 +487,17 @@ function view() {
 }
 
 /**
- * Fills the study card in a shadow root, so deck CSS and app CSS stay apart: imported cards as
- * Anki shows them with their deck's CSS, others in the app's style (CardDocument).
+ * Fills the study card as Anki shows it with its deck's CSS, in a shadow root so deck CSS and
+ * app CSS stay apart (CardDocument).
  */
 function mountCard() {
   const host = $main.querySelector('[data-card]');
   const q = ui.study.current;
   if (!host || !q) return;
-  const css = S.styleCss(q);
-  const html = (text) => richHtml(text, { keepClasses: true });
+  const html = (text) => richHtml(CardDocument.contentHtml(text), { keepClasses: true });
   const answer = ui.study.revealed ? html(q.answerText) : null;
-  host.classList.toggle('deck', !!css);
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${CardDocument.styles(css)}</style>${CardDocument.body(html(q.questionText), answer, css)}`;
+  root.innerHTML = `<style>${CardDocument.styles(q.cardCss)}</style>${CardDocument.body(html(q.questionText), answer)}`;
   hydrateMedia(root);
 }
 
@@ -784,10 +782,9 @@ const changes = {
     try {
       const { parseApkg } = await import('./anki.js');
       const result = await parseApkg(file);
-      const { added, updated } = await S.importQuestions(result.questionsByDeck, result.media);
+      const total = await S.importQuestions(result.questionsByDeck, result.media);
       const decks = [...result.questionsByDeck.keys()].map((d) => `'${d}'`).join(', ');
-      qs.importMessage = `Imported ${added + updated} questions into ${decks}`
-        + (updated ? ` (${updated} already here were updated, keeping their progress)` : '');
+      qs.importMessage = `Imported ${total} questions into ${decks}`;
       ui.study.loaded = false;
     } catch (err) {
       qs.importMessage = `Import failed: ${err.message}`;

@@ -5,7 +5,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.util.Log
 import ai.mannhart.angelasstudylock.data.model.Question
-import ai.mannhart.angelasstudylock.data.repository.ImportedCard
 import ai.mannhart.angelasstudylock.shared.AnkiNotes
 import ai.mannhart.angelasstudylock.shared.CardDocument
 import org.json.JSONObject
@@ -14,7 +13,7 @@ import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 data class AnkiImportResult(
-    val questionsByDeck: Map<String, List<ImportedCard>>,
+    val questionsByDeck: Map<String, List<Question>>,
     val totalCount: Int
 )
 
@@ -168,14 +167,13 @@ object AnkiImporter {
         val mediaDir = getMediaDir(context)
         val mediaPrefix = "file://${mediaDir.absolutePath}/"
 
-        val questionsByDeck = mutableMapOf<String, MutableList<ImportedCard>>()
-        val notesCursor = db.rawQuery("SELECT id, guid, mid, flds FROM notes", null)
+        val questionsByDeck = mutableMapOf<String, MutableList<Question>>()
+        val notesCursor = db.rawQuery("SELECT id, mid, flds FROM notes", null)
 
         while (notesCursor.moveToNext()) {
             val noteId = notesCursor.getLong(0)
-            val guid = notesCursor.getString(1)
-            val modelId = notesCursor.getString(2)
-            val fieldsRaw = notesCursor.getString(3)
+            val modelId = notesCursor.getString(1)
+            val fieldsRaw = notesCursor.getString(2)
 
             val modelInfo = models[modelId] ?: continue
             val fields = AnkiNotes.splitFields(fieldsRaw, mediaPrefix)
@@ -184,14 +182,7 @@ object AnkiImporter {
             val newQuestions = AnkiNotes.parseNoteWithTemplates(
                 fields, modelInfo.fieldNames, modelInfo.questionTemplates, modelInfo.answerTemplates, modelInfo.isCloze
             ).map {
-                ImportedCard(
-                    Question(
-                        questionText = it.question,
-                        answerText = it.answer,
-                        sourceId = AnkiNotes.sourceId(guid, it.ord)
-                    ),
-                    modelInfo.css
-                )
+                Question(questionText = it.question, answerText = it.answer, cardCss = modelInfo.css)
             }
 
             if (newQuestions.isNotEmpty()) {

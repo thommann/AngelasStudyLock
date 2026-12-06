@@ -46,7 +46,6 @@ fun HtmlText(
                 }
             },
             update = { textView ->
-                textView.textAlignment = textAlignment
                 fun renderHtml() {
                     val imageGetter = Html.ImageGetter { source ->
                         try {

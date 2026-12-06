@@ -70,10 +70,7 @@ object DatabaseModule {
 
         val migration4to5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("CREATE TABLE IF NOT EXISTS card_styles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, css TEXT NOT NULL)")
-                db.execSQL("ALTER TABLE questions ADD COLUMN styleId INTEGER DEFAULT NULL")
-                db.execSQL("ALTER TABLE questions ADD COLUMN sourceId TEXT DEFAULT NULL")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_questions_sourceId ON questions (sourceId)")
+                db.execSQL("ALTER TABLE questions ADD COLUMN cardCss TEXT DEFAULT NULL")
             }
         }
 

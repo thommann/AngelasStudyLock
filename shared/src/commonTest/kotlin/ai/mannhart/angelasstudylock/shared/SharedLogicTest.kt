@@ -94,7 +94,7 @@ class SharedLogicTest {
         val qs = AnkiNotes.parseNote(arrayOf("{{c1::Paris}} is in {{c2::France::country}}", "extra"), isCloze = true)
         assertEquals(2, qs.size)
         assertEquals(QuestionAnswer("<b>[...]</b> is in France", "Paris<br>extra"), qs[0])
-        assertEquals(QuestionAnswer("Paris is in <b>[country]</b>", "France<br>extra", 1), qs[1])
+        assertEquals(QuestionAnswer("Paris is in <b>[country]</b>", "France<br>extra"), qs[1])
     }
 
     @Test
@@ -121,13 +121,13 @@ class SharedLogicTest {
     }
 
     @Test
-    fun ankiCardsKeepTheirTemplateNumber() {
-        val qs = AnkiNotes.parseNoteWithTemplates(
-            arrayOf("F", "B"), arrayOf("Front", "Back"),
-            arrayOf("{{Front}}", "{{Back}}"), arrayOf("{{Back}}", "{{Front}}"), isCloze = false
-        )
-        assertEquals(listOf(0, 1), qs.map { it.ord })
-        assertEquals("anki:abc/1", AnkiNotes.sourceId("abc", 1))
+    fun cardShowsAsAnkiDoes() {
+        assertEquals("<div class=\"anki-root\"><div class=\"card nightMode night_mode\">Q</div></div>", CardDocument.body("Q", null))
+        assertTrue(CardDocument.body("Q", "A").contains(">Q<hr id=answer>A</div>"))
+        // The deck's CSS comes last, so it decides; cards without one get the default
+        assertTrue(CardDocument.styles(".card{color:black}").endsWith(".card{color:black}"))
+        assertTrue(CardDocument.styles(null).endsWith(CardDocument.DEFAULT_CSS))
+        assertEquals("<span>a &amp; b<br>c</span>", CardDocument.contentHtml("a & b\nc"))
     }
 
     @Test
@@ -137,26 +137,6 @@ class SharedLogicTest {
         assertFalse(clean.contains("x.test"))
         assertFalse(clean.contains("</style", ignoreCase = true))
         assertTrue(clean.contains(".a{background:none}"))
-    }
-
-    @Test
-    fun ankiCardsShowAsAnkiDoes() {
-        val css = ".card{color:black}"
-        val front = CardDocument.body("Q", null, css)
-        assertEquals("<div class=\"anki-root\"><div class=\"card nightMode night_mode\">Q</div></div>", front)
-        assertTrue(CardDocument.body("Q", "A", css).contains(">Q<hr id=answer>A</div>"))
-        // The deck's CSS comes last, so it decides everything
-        assertTrue(CardDocument.styles(css).endsWith(css))
-        assertFalse(CardDocument.styles(css).contains("!important"))
-    }
-
-    @Test
-    fun cardsWithoutDeckCssUseAppStyle() {
-        val body = CardDocument.body("Q", "A", "")
-        assertTrue(body.indexOf(">A<") < body.indexOf(">Q<"))
-        assertTrue(body.contains("sl-answer"))
-        assertFalse(CardDocument.body("Q", null, "").contains("sl-answer"))
-        assertEquals("<span class=\"plain\">a &lt; b</span>", CardDocument.plainText("a < b"))
     }
 
     @Test

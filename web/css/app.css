@@ -130,12 +130,8 @@ textarea { resize: vertical; }
 .pill { border-radius: 20px; padding: 4px 10px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pill.album { background: var(--background-secondary); color: var(--text-secondary); min-width: 0; }
 .pill.status { background: var(--background-tertiary); color: var(--text-secondary); }
-.question {
-  border-radius: 18px; padding: 24px; min-height: 42vh; display: flex; flex-direction: column;
-  justify-content: center; text-align: left; gap: 24px; font-size: 18px;
-}
-.question.revealed { justify-content: flex-start; }
-.question.deck { padding: 0; overflow: hidden; } /* an Anki card fills it, styled by its deck */
+/* the study card: filled by the Anki card in its shadow root (CardDocument) */
+.question { border-radius: 18px; min-height: 42vh; display: flex; flex-direction: column; overflow: hidden; }
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions .btn:not(.grow) { flex: 1; }
 .earned {
@@ -147,11 +143,11 @@ textarea { resize: vertical; }
 
 /* rich question content */
 .rich { overflow-wrap: anywhere; }
-.rich img { max-width: 100%; height: auto; display: block; margin: 8px 0; }
+.rich img { max-width: 100%; height: auto; display: block; margin: 8px auto; }
 .rich.left { text-align: left; }
 .rich.left img { margin-left: 0; }
 .rich .plain, .plain { white-space: pre-wrap; }
-.rich table { border-collapse: collapse; }
+.rich table { margin: 0 auto; border-collapse: collapse; }
 .rich td, .rich th { border: 1px solid var(--border); padding: 4px 8px; }
 
 /* questions */

@@ -40,7 +40,6 @@ const defaultUsage = () => ({ segments: [], session: null });
 export const state = {
   questions: new Map(),
   albums: new Map(),
-  styles: new Map(), // id -> { id, css }
   quotes: [],
   schedule: [],
   prefs: defaultPrefs(),
@@ -74,14 +73,12 @@ export const saveUsage = () => saveKv('usage', state.usage);
 // ---- loading & seeding ---------------------------------------------------
 
 export async function load() {
-  const [questions, albums, quotes, schedule, kv, styles] = await Promise.all([
+  const [questions, albums, quotes, schedule, kv] = await Promise.all([
     db.getAll('questions'), db.getAll('albums'), db.getAll('quotes'), db.getAll('schedule'), db.getAll('kv'),
-    db.getAll('styles'),
   ]);
   const kvMap = Object.fromEntries(kv.map((e) => [e.key, e.value]));
   state.questions = new Map(questions.map((q) => [q.id, q]));
   state.albums = new Map(albums.map((a) => [a.id, a]));
-  state.styles = new Map(styles.map((st) => [st.id, st]));
   state.quotes = quotes.sort((a, b) => a.id - b.id);
   state.schedule = schedule.sort((a, b) => a.id - b.id);
   state.prefs = { ...defaultPrefs(), ...(kvMap.prefs || {}) };
@@ -135,8 +132,7 @@ function newQuestion(id, questionText, answerText, albumId = null, now = Date.no
     previousStatus: null,
     lastAnsweredAt: null,
     createdAt: now,
-    styleId: null,  // imported note type's CSS (state.styles)
-    sourceId: null, // imported card's id, see AnkiNotes.sourceId
+    cardCss: null, // CSS of the Anki note type it was imported from
   };
 }
 
@@ -317,69 +313,28 @@ export async function deleteAlbum(id, deleteQuestions) {
   emit();
 }
 
-/** CSS of a question's note type ('' for questions not imported with one). */
-export function styleCss(question) {
-  return (question.styleId != null && state.styles.get(question.styleId)?.css) || '';
-}
-
-/** Id of the stored style with this CSS, adding it if new. */
-async function styleIdFor(css) {
-  if (!css) return null;
-  for (const st of state.styles.values()) if (st.css === css) return st.id;
-  const style = { id: nextId(state.styles), css };
-  state.styles.set(style.id, style);
-  await db.put('styles', style);
-  return style.id;
-}
-
-/**
- * Adds imported questions ({question, answer, sourceId, css} by deck name) and media. A question
- * imported before (same sourceId, or from before sourceIds with the same question text) is
- * updated in place, keeping its album and study progress. Returns { added, updated }.
- */
+/** Adds imported questions ({question, answer, css} by deck name) and media; returns the count. */
 export async function importQuestions(questionsByDeck, media) {
   if (media.length) await db.putMany('media', media);
-  const bySource = new Map();
-  const legacyByText = new Map();
-  for (const q of state.questions.values()) {
-    if (q.sourceId) bySource.set(q.sourceId, q);
-    else legacyByText.set(q.questionText, [...(legacyByText.get(q.questionText) || []), q]);
-  }
   let id = nextId(state.questions);
-  let added = 0;
-  let updated = 0;
+  let total = 0;
   for (const [deck, items] of questionsByDeck) {
     const albumId = await getOrCreateAlbum(deck);
     const now = Date.now();
-    const changed = [];
-    for (const it of items) {
-      const styleId = await styleIdFor(it.css || '');
-      const existing = (it.sourceId && bySource.get(it.sourceId)) || legacyByText.get(it.question)?.shift();
-      if (existing) {
-        const q = { ...existing, questionText: it.question, answerText: it.answer, styleId, sourceId: it.sourceId ?? null };
-        bySource.set(q.sourceId, q);
-        changed.push(q);
-        updated++;
-      } else {
-        const q = { ...newQuestion(id++, it.question, it.answer, albumId, now), styleId, sourceId: it.sourceId ?? null };
-        if (q.sourceId) bySource.set(q.sourceId, q);
-        changed.push(q);
-        added++;
-      }
-    }
-    for (const q of changed) state.questions.set(q.id, q);
-    await db.putMany('questions', changed);
+    const qs = items.map((it) => ({ ...newQuestion(id++, it.question, it.answer, albumId, now), cardCss: it.css || null }));
+    for (const q of qs) state.questions.set(q.id, q);
+    await db.putMany('questions', qs);
+    total += qs.length;
   }
   emit();
-  return { added, updated };
+  return total;
 }
 
 /** "Reset Questions & Albums": wipes questions, albums, media and reward settings, then reseeds. */
 export async function resetQuestions() {
-  await Promise.all([db.clear('questions'), db.clear('albums'), db.clear('media'), db.clear('styles')]);
+  await Promise.all([db.clear('questions'), db.clear('albums'), db.clear('media')]);
   state.questions.clear();
   state.albums.clear();
-  state.styles.clear();
   Object.assign(state.prefs, {
     minutesPerCorrect: Defaults.MINUTES_PER_CORRECT,
     streakLength: Defaults.STREAK_LENGTH,
@@ -587,7 +542,6 @@ export async function exportBackup() {
     exportedAt: new Date().toISOString(),
     questions: [...state.questions.values()],
     albums: [...state.albums.values()],
-    styles: [...state.styles.values()],
     quotes: state.quotes,
     schedule: state.schedule,
     prefs: state.prefs,
@@ -603,10 +557,9 @@ export async function importBackup(data) {
   const media = await Promise.all((data.media || []).map(async (m) => ({
     name: m.name, blob: await (await fetch(m.dataUrl)).blob(),
   })));
-  for (const store of ['questions', 'albums', 'styles', 'quotes', 'schedule', 'media']) await db.clear(store);
+  for (const store of ['questions', 'albums', 'quotes', 'schedule', 'media']) await db.clear(store);
   await db.putMany('questions', data.questions || []);
   await db.putMany('albums', data.albums || []);
-  await db.putMany('styles', data.styles || []);
   await db.putMany('quotes', data.quotes || []);
   await db.putMany('schedule', data.schedule || []);
   await db.putMany('media', media);

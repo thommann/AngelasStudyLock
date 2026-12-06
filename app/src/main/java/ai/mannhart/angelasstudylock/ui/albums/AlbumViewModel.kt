@@ -276,14 +276,13 @@ class AlbumViewModel @Inject constructor(
             _importState.update { it.copy(isImporting = true, importMessage = null) }
             try {
                 val result = withContext(Dispatchers.IO) { AnkiImporter.import(context, uri) }
-                var updated = 0
-                for ((deckName, cards) in result.questionsByDeck) {
+                for ((deckName, questions) in result.questionsByDeck) {
                     val albumId = albumRepository.getOrCreateAlbum(deckName)
-                    updated += questionRepository.importCards(albumId, cards).updated
+                    val mapped = questions.map { it.copy(albumId = albumId) }
+                    questionRepository.insertQuestions(mapped)
                 }
                 val deckNames = result.questionsByDeck.keys.joinToString(", ") { "'$it'" }
-                val note = if (updated > 0) " ($updated already here were updated, keeping their progress)" else ""
-                _importState.update { it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames$note") }
+                _importState.update { it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames") }
             } catch (e: Exception) {
                 _importState.update { it.copy(isImporting = false, importMessage = "Import failed: ${e.message}") }
             }

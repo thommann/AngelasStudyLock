@@ -297,11 +297,10 @@ fun StudyScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Question card: imported cards as Anki shows them, with their deck's CSS (CardDocument)
-                    val css = state.cardCss
-                    val page = remember(question, state.isAnswerRevealed, css) {
+                    // Question card, as Anki shows it with its deck's CSS (CardDocument)
+                    val page = remember(question, state.isAnswerRevealed) {
                         val answer = if (state.isAnswerRevealed) CardDocument.contentHtml(question.answerText) else null
-                        CardDocument.page(CardDocument.contentHtml(question.questionText), answer, css)
+                        CardDocument.page(CardDocument.contentHtml(question.questionText), answer, question.cardCss)
                     }
 
                     Card(
