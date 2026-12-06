@@ -4,14 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Version name (e.g. 1.2.3). Defaults to 0.0.0-dev if empty."
+        description: "Version name (e.g. 1.2.3). Defaults to <last tag>-b<run number> if empty."
         required: false
       release_notes:
         description: "Release notes. Auto-generated from commits if empty."
         required: false
   push:
+    branches: [main]
     tags:
       - "v*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -45,7 +50,9 @@ jobs:
           elif [[ -n "${{ inputs.version_name }}" ]]; then
             VERSION_NAME="${{ inputs.version_name }}"
           else
-            VERSION_NAME="0.0.0-dev"
+            # Push to main / manual run without version: last tag + build number
+            LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-b*' 2>/dev/null || echo "v0.0.0")
+            VERSION_NAME="${LAST_TAG#v}-b${{ github.run_number }}"
           fi
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
@@ -74,9 +81,11 @@ jobs:
           fi
 
       - name: Install Firebase CLI
+        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')
         run: npm install -g firebase-tools
 
       - name: Distribute via Firebase
+        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
@@ -95,9 +104,28 @@ jobs:
           name: release-apk
           path: app/build/outputs/apk/release/app-release.apk
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          body_path: release-notes.txt
-          files: app/build/outputs/apk/release/app-release.apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
+        run: |
+          ASSET="AngelasStudyLock-${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$ASSET"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+            TITLE="Angela's Study Lock ${VERSION_NAME}"
+          else
+            TAG="v${VERSION_NAME}"
+            TITLE="Angela's Study Lock ${VERSION_NAME} (build ${{ github.run_number }})"
+          fi
+          {
+            echo "Signed release APK — download \`${ASSET}\` on the device, open it and allow installs from unknown sources."
+            echo
+            echo "## Changes"
+            cat release-notes.txt
+          } > release-body.md
+          gh release create "$TAG" "$ASSET" \
+            --title "$TITLE" \
+            --notes-file release-body.md \
+            --target "$GITHUB_SHA" \
+            --latest
