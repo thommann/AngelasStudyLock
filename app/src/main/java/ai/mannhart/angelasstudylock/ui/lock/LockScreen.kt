@@ -1,5 +1,8 @@
 package ai.mannhart.angelasstudylock.ui.lock
 
+import ai.mannhart.angelasstudylock.shared.Rewards
+import ai.mannhart.angelasstudylock.shared.LockRules
+import ai.mannhart.angelasstudylock.shared.Defaults
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -186,10 +189,9 @@ fun LockScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-                    dayNames.forEachIndexed { index, name ->
+                    Defaults.dayNames.forEachIndexed { index, name ->
                         val dayOfWeek = index + 1
-                        val current = state.dailyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutes ?: 30
+                        val current = state.dailyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutes ?: Defaults.DAILY_LIMIT_MINUTES
                         LimitRow(label = name, value = current, onValueChange = { viewModel.setDailyLimit(dayOfWeek, it) }, enabled = !uiState.anyLimitReached)
                     }
                 }
@@ -207,10 +209,9 @@ fun LockScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-                    dayNames.forEachIndexed { index, name ->
+                    Defaults.dayNames.forEachIndexed { index, name ->
                         val dayOfWeek = index + 1
-                        val current = state.hourlyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutesPerHour ?: 15
+                        val current = state.hourlyLimits.find { it.dayOfWeek == dayOfWeek }?.maxMinutesPerHour ?: Defaults.HOURLY_LIMIT_MINUTES
                         LimitRow(label = name, value = current, onValueChange = { viewModel.setHourlyLimit(dayOfWeek, it) }, enabled = !uiState.anyLimitReached)
                     }
                 }
@@ -229,10 +230,10 @@ fun LockScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     if (state.scheduleEntries.isNotEmpty()) {
-                        val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        val dayNames = listOf("") + Defaults.dayNames
                         state.scheduleEntries.forEach { entry ->
                             Text(
-                                text = "${dayNames.getOrElse(entry.dayOfWeek) { "?" }}: ${"%02d:%02d".format(entry.startHour, entry.startMinute)} - ${"%02d:%02d".format(entry.endHour, entry.endMinute)}",
+                                text = "${dayNames.getOrElse(entry.dayOfWeek) { "?" }}: ${LockRules.formatTime(entry.startHour, entry.startMinute)} - ${LockRules.formatTime(entry.endHour, entry.endMinute)}",
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )
@@ -319,7 +320,7 @@ private fun LimitRow(label: String, value: Int, onValueChange: (Int) -> Unit, su
             value = if (isEditing) textValue else value.toString(),
             onValueChange = { text ->
                 textValue = text.filter { it.isDigit() }
-                textValue.toIntOrNull()?.let { onValueChange(it.coerceIn(0, 1440)) }
+                textValue.toIntOrNull()?.let { onValueChange(Rewards.clampLimit(it)) }
             },
             modifier = Modifier.width(100.dp)
                 .onFocusChanged { state ->
@@ -382,7 +383,7 @@ private fun ScheduleEditorScreen(
     entries: List<BlockScheduleEntry>, onAdd: (BlockScheduleEntry) -> Unit,
     onDelete: (Long) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier
 ) {
-    val dayNames = listOf("", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val dayNames = listOf("") + Defaults.dayNames
     var showAddDialog by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize().padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,7 +397,7 @@ private fun ScheduleEditorScreen(
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
                             Text(text = dayNames.getOrElse(entry.dayOfWeek) { "?" }, fontWeight = FontWeight.SemiBold)
-                            Text(text = "${"%02d:%02d".format(entry.startHour, entry.startMinute)} - ${"%02d:%02d".format(entry.endHour, entry.endMinute)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(text = "${LockRules.formatTime(entry.startHour, entry.startMinute)} - ${LockRules.formatTime(entry.endHour, entry.endMinute)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { onDelete(entry.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error) }
                     }
@@ -420,7 +421,7 @@ private fun AddScheduleDialog(onDismiss: () -> Unit, onConfirm: (BlockScheduleEn
     var startMinute by remember { mutableStateOf("00") }
     var endHour by remember { mutableStateOf("07") }
     var endMinute by remember { mutableStateOf("00") }
-    val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    val dayNames = Defaults.dayNames.toList()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Schedule Block") },

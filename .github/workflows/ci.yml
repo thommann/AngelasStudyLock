@@ -17,7 +17,16 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run unit tests
-        run: ./gradlew test
+        run: ./gradlew test :shared:allTests
+
+      - name: Test web app
+        run: |
+          ./gradlew :shared:buildWeb
+          node --test web/tests/*.test.mjs

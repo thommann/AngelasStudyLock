@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.data.repository
 
+import ai.mannhart.angelasstudylock.shared.Rewards
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -27,12 +28,8 @@ class UsageRepository @Inject constructor(
         val streakLen = usagePreferences.streakLength.first()
         val bonus = usagePreferences.streakBonus.first()
 
-        var minutesEarned = perCorrect
+        val minutesEarned = Rewards.minutesForCorrect(currentStreak, perCorrect, streakLen, bonus)
         val newStreak = currentStreak + 1
-
-        if (newStreak % streakLen == 0) {
-            minutesEarned += bonus
-        }
 
         usagePreferences.addEarnedMinutes(minutesEarned)
         usagePreferences.setStreak(newStreak)

@@ -1,0 +1,72 @@
+name: Web App (GitHub Pages)
+
+# Builds the web version (web/ + the shared Kotlin module compiled to JavaScript) and publishes
+# it to GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "shared/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "kotlin-js-store/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test and compile shared module to JavaScript
+        run: ./gradlew :shared:allTests :shared:buildWeb
+
+      - name: Test web app
+        run: node --test web/tests/*.test.mjs
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp -r web/. _site/
+          rm -rf _site/tests _site/js/shared/*.map
+          # New cache name per deploy so the service worker picks up the update
+          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" _site/sw.js
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

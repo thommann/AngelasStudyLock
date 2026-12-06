@@ -19,3 +19,6 @@ app/schemas/
 screenshots/
 *.jks
 google-services.json
+
+# Shared Kotlin module compiled for the web app (./gradlew :shared:buildWeb)
+/web/js/shared/

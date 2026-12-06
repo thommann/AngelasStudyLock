@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.util.Log
 import ai.mannhart.angelasstudylock.data.model.Question
+import ai.mannhart.angelasstudylock.shared.AnkiNotes
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -18,7 +19,6 @@ data class AnkiImportResult(
 object AnkiImporter {
 
     private const val TAG = "AnkiImporter"
-    private const val FIELD_SEPARATOR = "\u001f" // ASCII 31
     const val MEDIA_DIR = "anki_media"
 
     fun getMediaDir(context: Context): File {
@@ -94,8 +94,7 @@ object AnkiImporter {
     }
 
     private fun findDatabaseFile(dir: File): File? {
-        val candidates = listOf("collection.anki21", "collection.anki2", "collection.anki21b")
-        for (name in candidates) {
+        for (name in AnkiNotes.databaseFileNames) {
             val f = File(dir, name)
             if (f.exists()) return f
         }
@@ -119,7 +118,7 @@ object AnkiImporter {
         val deckNames = mutableMapOf<String, String>()
         for (key in decksJson.keys()) {
             val deck = decksJson.getJSONObject(key)
-            deckNames[key] = deck.optString("name", "Anki Import")
+            deckNames[key] = deck.optString("name", AnkiNotes.DEFAULT_DECK_NAME)
         }
 
         // Build note ID → deck name map via the cards table
@@ -132,7 +131,7 @@ object AnkiImporter {
                 val did = cardsCursor.getString(1)
                 // Use first card's deck for each note (a note can have multiple cards)
                 if (nid !in noteDeckMap) {
-                    noteDeckMap[nid] = deckNames[did] ?: "Anki Import"
+                    noteDeckMap[nid] = deckNames[did] ?: AnkiNotes.DEFAULT_DECK_NAME
                 }
             }
             cardsCursor.close()
@@ -141,10 +140,7 @@ object AnkiImporter {
         }
 
         // Fallback deck name if cards table was empty/missing
-        val fallbackDeck = deckNames.values
-            .firstOrNull { it != "Default" }
-            ?: deckNames.values.firstOrNull()
-            ?: "Anki Import"
+        val fallbackDeck = AnkiNotes.fallbackDeckName(deckNames.values.toTypedArray())
 
         data class ModelInfo(val fieldNames: List<String>, val isCloze: Boolean)
         val models = mutableMapOf<String, ModelInfo>()
@@ -159,7 +155,7 @@ object AnkiImporter {
         }
 
         val mediaDir = getMediaDir(context)
-        val mediaPath = mediaDir.absolutePath
+        val mediaPrefix = "file://${mediaDir.absolutePath}/"
 
         val questionsByDeck = mutableMapOf<String, MutableList<Question>>()
         val notesCursor = db.rawQuery("SELECT id, mid, flds, tags FROM notes", null)
@@ -171,24 +167,11 @@ object AnkiImporter {
             val tags = notesCursor.getString(3).trim()
 
             val modelInfo = models[modelId] ?: continue
-            val fields = fieldsRaw.split(FIELD_SEPARATOR).map { resolveMediaPaths(it, mediaPath) }
+            val fields = AnkiNotes.splitFields(fieldsRaw, mediaPrefix)
             val deckName = noteDeckMap[noteId] ?: fallbackDeck
 
-            val newQuestions = if (modelInfo.isCloze) {
-                parseCloze(fields, deckName)
-            } else {
-                if (fields.size >= 2) {
-                    val questionText = fields[0].trim()
-                    val answerText = fields[1].trim()
-                    if (questionText.isNotBlank() && answerText.isNotBlank()) {
-                        listOf(
-                            Question(
-                                questionText = questionText,
-                                answerText = answerText
-                            )
-                        )
-                    } else emptyList()
-                } else emptyList()
+            val newQuestions = AnkiNotes.parseNote(fields, modelInfo.isCloze).map {
+                Question(questionText = it.question, answerText = it.answer)
             }
 
             if (newQuestions.isNotEmpty()) {
@@ -200,59 +183,5 @@ object AnkiImporter {
         val total = questionsByDeck.values.sumOf { it.size }
         Log.d(TAG, "Imported $total questions across ${questionsByDeck.size} decks: ${questionsByDeck.keys}")
         return AnkiImportResult(questionsByDeck, total)
-    }
-
-    private fun resolveMediaPaths(html: String, mediaPath: String): String {
-        return html
-            .replace(Regex("""<img\s+([^>]*?)src=["'](?!file://|https?://)([^"']+)["']""")) {
-                """<img ${it.groupValues[1]}src="file://$mediaPath/${it.groupValues[2]}""""
-            }
-            .replace(Regex("""\[sound:[^\]]+\]"""), "")
-    }
-
-    private fun parseCloze(fields: List<String>, deckName: String): List<Question> {
-        if (fields.isEmpty()) return emptyList()
-        val text = fields[0]
-        val extra = if (fields.size > 1) fields[1].trim() else ""
-        val questions = mutableListOf<Question>()
-
-        val clozePattern = Regex("""\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}""")
-        val matches = clozePattern.findAll(text).toList()
-        if (matches.isEmpty()) return emptyList()
-
-        val clozeNumbers = matches.map { it.groupValues[1].toInt() }.distinct()
-
-        for (num in clozeNumbers) {
-            var questionText = text
-            val answerParts = mutableListOf<String>()
-
-            for (match in matches) {
-                val cNum = match.groupValues[1].toInt()
-                val answer = match.groupValues[2]
-                val hint = match.groupValues[3]
-
-                if (cNum == num) {
-                    val placeholder = if (hint.isNotBlank()) "<b>[$hint]</b>" else "<b>[...]</b>"
-                    questionText = questionText.replace(match.value, placeholder)
-                    answerParts.add(answer)
-                } else {
-                    questionText = questionText.replace(match.value, answer)
-                }
-            }
-
-            val a = answerParts.joinToString(", ").let {
-                if (extra.isNotBlank()) "$it<br>$extra" else it
-            }
-
-            if (questionText.isNotBlank() && a.isNotBlank()) {
-                questions.add(
-                    Question(
-                        questionText = questionText.trim(),
-                        answerText = a.trim()
-                    )
-                )
-            }
-        }
-        return questions
     }
 }

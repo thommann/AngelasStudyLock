@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.data.repository
 
+import ai.mannhart.angelasstudylock.shared.StudyRules
 import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
 import ai.mannhart.angelasstudylock.data.db.AlbumStatusCount
 import ai.mannhart.angelasstudylock.data.db.StatusCount
@@ -16,20 +17,15 @@ class QuestionRepository @Inject constructor(
     private val questionDao: QuestionDao,
     private val usagePreferences: UsagePreferences
 ) {
-    private val priorityStatuses = listOf(
-        StudyStatus.NEVER_ASKED,
-        StudyStatus.WRONG,
-        StudyStatus.CORRECT_ONCE,
-        StudyStatus.MASTERED
-    )
+    private val priorityStatuses = StudyRules.priorityStatuses.toList()
 
     private suspend fun getCutoff(status: StudyStatus): Long {
         val now = System.currentTimeMillis()
-        val cooldownMs = if (status == StudyStatus.WRONG) {
-            usagePreferences.wrongCooldownMinutes.first() * 60_000L
-        } else {
-            usagePreferences.correctCooldownMinutes.first() * 60_000L
-        }
+        val cooldownMs = StudyRules.cooldownMinutes(
+            status,
+            usagePreferences.wrongCooldownMinutes.first(),
+            usagePreferences.correctCooldownMinutes.first()
+        ) * 60_000L
         return now - cooldownMs
     }
 

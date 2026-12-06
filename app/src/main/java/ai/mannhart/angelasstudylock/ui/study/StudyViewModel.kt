@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -110,7 +111,7 @@ class StudyViewModel @Inject constructor(
             // Find this album and all its children
             val idsToToggle = mutableSetOf(album.id)
             for (a in allAlbums) {
-                if (a.name.startsWith("${album.name}::")) {
+                if (AlbumPaths.isDescendant(a.name, album.name)) {
                     idsToToggle.add(a.id)
                 }
             }

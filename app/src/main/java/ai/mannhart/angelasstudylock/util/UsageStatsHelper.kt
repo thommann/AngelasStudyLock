@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.util
 
+import ai.mannhart.angelasstudylock.shared.Defaults
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -53,8 +54,8 @@ object UsageStatsHelper {
 
     fun getTodayStartMillis(): Long {
         val zone = ZoneId.systemDefault()
-        val resetTime = LocalDate.now().atTime(LocalTime.of(3, 0))
-        return if (LocalTime.now().isBefore(LocalTime.of(3, 0))) {
+        val resetTime = LocalDate.now().atTime(LocalTime.of(Defaults.DAY_RESET_HOUR, 0))
+        return if (LocalTime.now().isBefore(LocalTime.of(Defaults.DAY_RESET_HOUR, 0))) {
             resetTime.minusDays(1).atZone(zone).toInstant().toEpochMilli()
         } else {
             resetTime.atZone(zone).toInstant().toEpochMilli()

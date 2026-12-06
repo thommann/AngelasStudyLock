@@ -1,5 +1,7 @@
 package ai.mannhart.angelasstudylock.data.repository
 
+import ai.mannhart.angelasstudylock.shared.LockRules
+import ai.mannhart.angelasstudylock.shared.Defaults
 import ai.mannhart.angelasstudylock.data.db.BlockConfigDao
 import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
 import ai.mannhart.angelasstudylock.data.model.BlockedApp
@@ -8,7 +10,6 @@ import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import kotlinx.coroutines.flow.Flow
 import java.time.DayOfWeek
 import java.time.LocalDateTime
-import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -70,18 +71,11 @@ class BlockConfigRepository @Inject constructor(
     suspend fun isCurrentlyInBlockWindow(): Boolean {
         val now = LocalDateTime.now()
         val dayOfWeek = now.dayOfWeek.toIsoDayNumber()
-        val currentTime = now.toLocalTime()
+        val nowSecondOfDay = now.toLocalTime().toSecondOfDay()
         val entries = blockConfigDao.getScheduleForDay(dayOfWeek)
 
         return entries.any { entry ->
-            val start = LocalTime.of(entry.startHour, entry.startMinute)
-            val end = LocalTime.of(entry.endHour, entry.endMinute)
-            if (start.isBefore(end)) {
-                currentTime in start..end
-            } else {
-                // Spans midnight
-                currentTime >= start || currentTime <= end
-            }
+            LockRules.isInWindow(entry.startHour, entry.startMinute, entry.endHour, entry.endMinute, nowSecondOfDay)
         }
     }
 
@@ -107,7 +101,7 @@ class BlockConfigRepository @Inject constructor(
     }
 
     companion object {
-        const val DEFAULT_DAILY_LIMIT = 30
-        const val DEFAULT_HOURLY_LIMIT = 15
+        const val DEFAULT_DAILY_LIMIT = Defaults.DAILY_LIMIT_MINUTES
+        const val DEFAULT_HOURLY_LIMIT = Defaults.HOURLY_LIMIT_MINUTES
     }
 }

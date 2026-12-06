@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AngelasStudyLock"
 include(":app")
+include(":shared")
