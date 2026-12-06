@@ -121,6 +121,25 @@ class SharedLogicTest {
     }
 
     @Test
+    fun cardShowsAsAnkiDoes() {
+        assertEquals("<div class=\"anki-root\"><div class=\"card nightMode night_mode\">Q</div></div>", CardDocument.body("Q", null))
+        assertTrue(CardDocument.body("Q", "A").contains(">Q<hr id=answer>A</div>"))
+        // The deck's CSS comes last, so it decides; cards without one get the default
+        assertTrue(CardDocument.styles(".card{color:black}").endsWith(".card{color:black}"))
+        assertTrue(CardDocument.styles(null).endsWith(CardDocument.DEFAULT_CSS))
+        assertEquals("<span>a &amp; b<br>c</span>", CardDocument.contentHtml("a & b\nc"))
+    }
+
+    @Test
+    fun cardCssIsSanitized() {
+        val css = "@import url('https://x.test/a.css');.a{background:url(https://x.test/t.png)}</style><script>"
+        val clean = CardDocument.sanitizeCss(css)
+        assertFalse(clean.contains("x.test"))
+        assertFalse(clean.contains("</style", ignoreCase = true))
+        assertTrue(clean.contains(".a{background:none}"))
+    }
+
+    @Test
     fun fallbackDeck() {
         assertEquals("Bio", AnkiNotes.fallbackDeckName(arrayOf("Default", "Bio")))
         assertEquals("Default", AnkiNotes.fallbackDeckName(arrayOf("Default")))

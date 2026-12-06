@@ -132,6 +132,7 @@ function newQuestion(id, questionText, answerText, albumId = null, now = Date.no
     previousStatus: null,
     lastAnsweredAt: null,
     createdAt: now,
+    cardCss: null, // CSS of the Anki note type it was imported from
   };
 }
 
@@ -312,7 +313,7 @@ export async function deleteAlbum(id, deleteQuestions) {
   emit();
 }
 
-/** Adds imported questions ({question, answer} by deck name) and media; returns the count. */
+/** Adds imported questions ({question, answer, css} by deck name) and media; returns the count. */
 export async function importQuestions(questionsByDeck, media) {
   if (media.length) await db.putMany('media', media);
   let id = nextId(state.questions);
@@ -320,7 +321,7 @@ export async function importQuestions(questionsByDeck, media) {
   for (const [deck, items] of questionsByDeck) {
     const albumId = await getOrCreateAlbum(deck);
     const now = Date.now();
-    const qs = items.map((it) => newQuestion(id++, it.question, it.answer, albumId, now));
+    const qs = items.map((it) => ({ ...newQuestion(id++, it.question, it.answer, albumId, now), cardCss: it.css || null }));
     for (const q of qs) state.questions.set(q.id, q);
     await db.putMany('questions', qs);
     total += qs.length;

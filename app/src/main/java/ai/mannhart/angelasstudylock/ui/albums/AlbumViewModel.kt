@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class AlbumsScreenState(
@@ -273,7 +275,7 @@ class AlbumViewModel @Inject constructor(
         viewModelScope.launch {
             _importState.update { it.copy(isImporting = true, importMessage = null) }
             try {
-                val result = AnkiImporter.import(context, uri)
+                val result = withContext(Dispatchers.IO) { AnkiImporter.import(context, uri) }
                 for ((deckName, questions) in result.questionsByDeck) {
                     val albumId = albumRepository.getOrCreateAlbum(deckName)
                     val mapped = questions.map { it.copy(albumId = albumId) }

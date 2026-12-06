@@ -68,11 +68,17 @@ object DatabaseModule {
             }
         }
 
+        val migration4to5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE questions ADD COLUMN cardCss TEXT DEFAULT NULL")
+            }
+        }
+
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "studylock.db"
-        ).addMigrations(migration1to2, migration2to3, migration3to4)
+        ).addMigrations(migration1to2, migration2to3, migration3to4, migration4to5)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)

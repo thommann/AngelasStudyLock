@@ -1,7 +1,7 @@
 // Anki .apkg import in the browser, like AnkiImporter.kt: unzip (JSZip), read the collection
 // database (sql.js), then hand each note to the shared AnkiNotes parser.
 
-import { AnkiNotes } from './kotlin.js';
+import { AnkiNotes, CardDocument } from './kotlin.js';
 import { MEDIA_PREFIX } from './store.js';
 
 const loaded = new Map();
@@ -25,7 +25,7 @@ function rows(db, sql) {
   return res.length ? res[0].values : [];
 }
 
-/** Parses an .apkg file into { questionsByDeck: Map<deck, {question, answer}[]>, media, total }. */
+/** Parses an .apkg file into { questionsByDeck: Map<deck, {question, answer, css}[]>, media, total }. */
 export async function parseApkg(file) {
   await Promise.all([loadScript('vendor/jszip.min.js'), loadScript('vendor/sql-wasm.js')]);
   const zip = await window.JSZip.loadAsync(file);
@@ -81,7 +81,8 @@ export async function parseApkg(file) {
       if (!parsed.length) continue;
       const deck = noteDeck.get(String(id)) || fallbackDeck;
       if (!questionsByDeck.has(deck)) questionsByDeck.set(deck, []);
-      questionsByDeck.get(deck).push(...parsed.map((qa) => ({ question: qa.question, answer: qa.answer })));
+      const css = CardDocument.sanitizeCss(model.css || '');
+      questionsByDeck.get(deck).push(...parsed.map((qa) => ({ question: qa.question, answer: qa.answer, css })));
       total += parsed.length;
     }
     return { questionsByDeck, media, total };

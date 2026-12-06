@@ -17,17 +17,18 @@ export function escapeHtml(text) {
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-function cleanNode(node) {
+function cleanNode(node, keepClasses) {
   for (const child of [...node.childNodes]) {
     if (child.nodeType === Node.COMMENT_NODE) { child.remove(); continue; }
     if (child.nodeType !== Node.ELEMENT_NODE) continue;
     const tag = child.tagName.toLowerCase();
     if (DROP.has(tag)) { child.remove(); continue; }
-    cleanNode(child);
+    cleanNode(child, keepClasses);
     if (!ALLOWED.has(tag)) { child.replaceWith(...child.childNodes); continue; }
     for (const attr of [...child.attributes]) {
       const name = attr.name.toLowerCase();
       if (tag === 'img' && name === 'src') continue;
+      if (keepClasses && name === 'class') continue;
       if (!ATTRS.has(name) || (name === 'style' && /url\s*\(|expression|@import/i.test(attr.value))) {
         child.removeAttribute(attr.name);
       }
@@ -42,11 +43,14 @@ function cleanNode(node) {
   }
 }
 
-/** Sanitized HTML for a question or answer; plain text keeps its line breaks. */
-export function richHtml(content) {
+/**
+ * Sanitized HTML for a question or answer; plain text keeps its line breaks. `keepClasses` keeps
+ * class attributes, for cards shown in a shadow root with their deck's CSS.
+ */
+export function richHtml(content, { keepClasses = false } = {}) {
   if (!content.includes('<')) return `<span class="plain">${escapeHtml(content)}</span>`;
   const doc = new DOMParser().parseFromString(`<body>${content}</body>`, 'text/html');
-  cleanNode(doc.body);
+  cleanNode(doc.body, keepClasses);
   return doc.body.innerHTML;
 }
 

@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import ai.mannhart.angelasstudylock.shared.CardDocument
 import ai.mannhart.angelasstudylock.shared.Defaults
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.compose.foundation.BorderStroke
@@ -296,12 +297,10 @@ fun StudyScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Question Card
-                    val cardScrollState = rememberScrollState()
-                    LaunchedEffect(state.isAnswerRevealed) {
-                        if (state.isAnswerRevealed) {
-                            cardScrollState.animateScrollTo(0)
-                        }
+                    // Question card, as Anki shows it with its deck's CSS (CardDocument)
+                    val page = remember(question, state.isAnswerRevealed) {
+                        val answer = if (state.isAnswerRevealed) CardDocument.contentHtml(question.answerText) else null
+                        CardDocument.page(CardDocument.contentHtml(question.questionText), answer, question.cardCss)
                     }
 
                     Card(
@@ -313,37 +312,7 @@ fun StudyScreen(
                         ),
                         shape = RoundedCornerShape(18.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(cardScrollState)
-                                .padding(24.dp),
-                            verticalArrangement = if (state.isAnswerRevealed) Arrangement.Top else Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            if (state.isAnswerRevealed) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    HtmlText(
-                                        html = question.answerText,
-                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        fontSize = 16.sp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
-
-                            HtmlText(
-                                html = question.questionText,
-                                modifier = Modifier.fillMaxWidth(),
-                                fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        CardWebView(page = page, modifier = Modifier.fillMaxSize())
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

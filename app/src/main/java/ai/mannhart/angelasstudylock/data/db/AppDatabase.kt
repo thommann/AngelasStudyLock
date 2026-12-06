@@ -21,7 +21,7 @@ import ai.mannhart.angelasstudylock.data.model.Quote
         Quote::class,
         Album::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

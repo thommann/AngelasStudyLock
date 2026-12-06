@@ -16,5 +16,7 @@ data class Question(
     val flagReason: String? = null,
     @ColumnInfo(name = "previousAlbum") val previousStatus: StudyStatus? = null,
     val lastAnsweredAt: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** CSS of the Anki note type the question was imported from, or null. */
+    val cardCss: String? = null
 )
