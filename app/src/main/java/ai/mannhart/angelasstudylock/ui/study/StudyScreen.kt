@@ -330,16 +330,12 @@ fun StudyScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                                        // A list of options (correct ones highlighted) reads best at
-                                        // normal size; a short answer big and bold.
-                                        val answerIsOptions = CardLayout.hasAnswerOptions(question.answerText)
                                         HtmlText(
-                                            html = CardLayout.highlightCorrectOptions(question.answerText),
+                                            html = CardLayout.answerHtml(question.answerText),
                                             modifier = Modifier.fillMaxWidth(),
-                                            fontSize = if (answerIsOptions) 17.sp else 22.sp,
+                                            fontSize = 17.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START,
-                                            bold = !answerIsOptions
+                                            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
                                         )
                                     }
                                 }

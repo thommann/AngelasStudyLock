@@ -121,23 +121,20 @@ class SharedLogicTest {
     }
 
     @Test
-    fun answerOptionsAreDetected() {
-        assertTrue(CardLayout.hasAnswerOptions("<div>Q?</div><div class=\"opts\">a) x<br>b) y</div>"))
-        assertTrue(CardLayout.hasAnswerOptions("Which?\nA. one\nB. two"))
-        assertTrue(CardLayout.hasAnswerOptions("<ul><li>x</li><li>y</li></ul>"))
-        assertTrue(CardLayout.hasAnswerOptions("<div class=\"ln\">a)Gutta</div><div class=\"ln ok\">b)Kalzium</div>"))
-        assertFalse(CardLayout.hasAnswerOptions("z.B. Gutta<br>u.a. Kalzium"))
-        assertFalse(CardLayout.hasAnswerOptions("What is the capital of France?"))
-        assertFalse(CardLayout.hasAnswerOptions("a) only one option"))
-    }
-
-    @Test
     fun correctOptionsAreHighlighted() {
         val answer = "<div class=\"ln\">a) x</div><div class=\"ln ok\"><b>b) y (X)</b></div>"
         val out = CardLayout.highlightCorrectOptions(answer)
         assertTrue(out.startsWith("<div class=\"ln\">a) x</div><div style="))
-        assertTrue(out.contains("<b>✔ <b>b) y (X)</b></b></span></div>"))
+        assertTrue(out.contains(">✔ <b>b) y (X)</b></span></div>"))
         assertEquals("<b>56</b>", CardLayout.highlightCorrectOptions("<b>56</b>"))
+    }
+
+    @Test
+    fun answerLabelsGetSpace() {
+        assertEquals(
+            "<div><small>RICHTIGE ANTWORT</small></div><div class=\"ans\">x</div><br><div><small>KOMMENTAR</small></div><div>y</div>",
+            CardLayout.answerHtml("<div class=\"lbl\">Richtige Antwort</div><div class=\"ans\">x</div><div class=\"lbl\">Kommentar</div><div>y</div>")
+        )
     }
 
     @Test
