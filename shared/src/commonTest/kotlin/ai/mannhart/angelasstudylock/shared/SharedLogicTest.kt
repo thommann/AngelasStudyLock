@@ -130,6 +130,15 @@ class SharedLogicTest {
     }
 
     @Test
+    fun correctOptionsAreHighlighted() {
+        val answer = "<div class=\"ln\">a) x</div><div class=\"ln ok\"><b>b) y (X)</b></div>"
+        val out = CardLayout.highlightCorrectOptions(answer)
+        assertTrue(out.startsWith("<div class=\"ln\">a) x</div><div style="))
+        assertTrue(out.contains("<b>✔ <b>b) y (X)</b></b></span></div>"))
+        assertEquals("<b>56</b>", CardLayout.highlightCorrectOptions("<b>56</b>"))
+    }
+
+    @Test
     fun fallbackDeck() {
         assertEquals("Bio", AnkiNotes.fallbackDeckName(arrayOf("Default", "Bio")))
         assertEquals("Default", AnkiNotes.fallbackDeckName(arrayOf("Default")))

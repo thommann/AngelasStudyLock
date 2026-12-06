@@ -349,12 +349,17 @@ fun StudyScreen(
                                             )
                                         }
                                         Spacer(modifier = Modifier.height(8.dp))
+                                        // A list of options (correct ones highlighted) reads best
+                                        // left-aligned at normal size; a short answer big and bold.
+                                        val answerIsOptions = CardLayout.hasAnswerOptions(question.answerText)
                                         HtmlText(
-                                            html = question.answerText,
+                                            html = CardLayout.highlightCorrectOptions(question.answerText),
                                             modifier = Modifier.fillMaxWidth(),
-                                            fontSize = 22.sp,
+                                            fontSize = if (answerIsOptions) 17.sp else 22.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            bold = true
+                                            textAlignment = if (answerIsOptions) android.view.View.TEXT_ALIGNMENT_VIEW_START
+                                            else android.view.View.TEXT_ALIGNMENT_CENTER,
+                                            bold = !answerIsOptions
                                         )
                                     }
                                 }

@@ -25,4 +25,23 @@ object CardLayout {
         val lines = text.replace(lineBreak, "\n").replace(tag, "").replace(nbsp, " ").split('\n')
         return lines.count { optionLine.containsMatchIn(it) } >= 2
     }
+
+    /** A block whose class marks it as a correct option, e.g. `<div class="ln ok">` in Anki decks. */
+    private val correctBlock = Regex(
+        """<(div|p|li)\b[^>]*\bclass=["']([^"']*\s)?(ok|correct|right)(\s[^"']*)?["'][^>]*>([\s\S]*?)</\1>""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * [answer] with the options marked correct (by a class such as `ok`, as decks style them
+     * with their own CSS, which is not imported) shown green with a check mark. Inline styles
+     * only: the block's for the web, the span's for Android's HTML renderer.
+     */
+    fun highlightCorrectOptions(answer: String): String = answer.replace(correctBlock) {
+        val tag = it.groupValues[1]
+        val fg = Palette.hex(Palette.CORRECT)
+        val bg = Palette.hex(Palette.CORRECT_BACKGROUND)
+        "<$tag style=\"background-color:$bg;border-left:4px solid $fg;border-radius:4px;padding:4px 8px;margin:2px 0\">" +
+            "<span style=\"color:$fg;background-color:$bg\"><b>✔ ${it.groupValues[5]}</b></span></$tag>"
+    }
 }

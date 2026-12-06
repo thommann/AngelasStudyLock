@@ -127,8 +127,9 @@ function studyView() {
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
       <article class="card question${st.revealed ? ' revealed' : ''}">
-        ${st.revealed ? `<div class="answer"><div class="answer-label">${icon('check', 18)} Correct answer</div>
-          <div class="rich">${richHtml(q.answerText)}</div></div>` : ''}
+        ${st.revealed ? `<div class="answer${CardLayout.hasAnswerOptions(q.answerText) ? ' options' : ''}">
+          <div class="answer-label">${icon('check', 18)} Correct answer</div>
+          <div class="rich">${richHtml(CardLayout.highlightCorrectOptions(q.answerText))}</div></div>` : ''}
         <div class="rich q-text${CardLayout.hasAnswerOptions(q.questionText) ? ' left' : ''}">${richHtml(q.questionText)}</div>
       </article>
       <div class="actions">${st.revealed
