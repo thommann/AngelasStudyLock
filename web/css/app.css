@@ -135,6 +135,7 @@ textarea { resize: vertical; }
   justify-content: center; text-align: left; gap: 24px; font-size: 18px;
 }
 .question.revealed { justify-content: flex-start; }
+.question.deck { padding: 0; overflow: hidden; } /* an Anki card fills it, styled by its deck */
 .actions { display: flex; align-items: center; gap: 12px; }
 .actions .btn:not(.grow) { flex: 1; }
 .earned {

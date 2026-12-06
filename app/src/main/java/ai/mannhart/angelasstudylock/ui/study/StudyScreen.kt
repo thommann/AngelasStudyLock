@@ -1,7 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
 import ai.mannhart.angelasstudylock.shared.CardDocument
-import ai.mannhart.angelasstudylock.shared.CardLayout
 import ai.mannhart.angelasstudylock.shared.Defaults
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.compose.foundation.BorderStroke
@@ -298,12 +297,10 @@ fun StudyScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Question card, with its deck's CSS as Anki shows it (CardDocument)
+                    // Question card: imported cards as Anki shows them, with their deck's CSS (CardDocument)
                     val css = state.cardCss
                     val page = remember(question, state.isAnswerRevealed, css) {
-                        val answer = if (!state.isAnswerRevealed) null
-                        // Questions imported without their deck's CSS still get correct options highlighted
-                        else CardDocument.contentHtml(if (css.isEmpty()) CardLayout.answerHtml(question.answerText) else question.answerText)
+                        val answer = if (state.isAnswerRevealed) CardDocument.contentHtml(question.answerText) else null
                         CardDocument.page(CardDocument.contentHtml(question.questionText), answer, css)
                     }
 

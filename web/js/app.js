@@ -4,7 +4,7 @@
 import * as S from './store.js';
 import { requestPersistence } from './db.js';
 import {
-  Defaults, AlbumPaths, CardDocument, CardLayout, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
+  Defaults, AlbumPaths, CardDocument, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
 } from './kotlin.js';
 import { icon } from './icons.js';
 import { richHtml, hydrateMedia, escapeHtml, forgetMedia } from './html.js';
@@ -487,8 +487,8 @@ function view() {
 }
 
 /**
- * Fills the study card: the question (and the answer, once revealed) styled with its deck's CSS,
- * as Anki shows it, in a shadow root so deck CSS and app CSS stay apart (CardDocument).
+ * Fills the study card in a shadow root, so deck CSS and app CSS stay apart: imported cards as
+ * Anki shows them with their deck's CSS, others in the app's style (CardDocument).
  */
 function mountCard() {
   const host = $main.querySelector('[data-card]');
@@ -496,8 +496,8 @@ function mountCard() {
   if (!host || !q) return;
   const css = S.styleCss(q);
   const html = (text) => richHtml(text, { keepClasses: true });
-  // Questions imported without their deck's CSS still get correct options highlighted
-  const answer = ui.study.revealed ? html(css ? q.answerText : CardLayout.answerHtml(q.answerText)) : null;
+  const answer = ui.study.revealed ? html(q.answerText) : null;
+  host.classList.toggle('deck', !!css);
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>${CardDocument.styles(css)}</style>${CardDocument.body(html(q.questionText), answer, css)}`;
   hydrateMedia(root);

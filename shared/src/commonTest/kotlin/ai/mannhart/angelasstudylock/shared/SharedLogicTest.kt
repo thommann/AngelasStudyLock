@@ -121,23 +121,6 @@ class SharedLogicTest {
     }
 
     @Test
-    fun correctOptionsAreHighlighted() {
-        val answer = "<div class=\"ln\">a) x</div><div class=\"ln ok\"><b>b) y (X)</b></div>"
-        val out = CardLayout.highlightCorrectOptions(answer)
-        assertTrue(out.startsWith("<div class=\"ln\">a) x</div><div style="))
-        assertTrue(out.contains("><b>b) y (X)</b></span></div>"))
-        assertEquals("<b>56</b>", CardLayout.highlightCorrectOptions("<b>56</b>"))
-    }
-
-    @Test
-    fun answerLabelsGetSpace() {
-        assertEquals(
-            "<div><small>RICHTIGE ANTWORT</small></div><div class=\"ans\">x</div><br><div><small>KOMMENTAR</small></div><div>y</div>",
-            CardLayout.answerHtml("<div class=\"lbl\">Richtige Antwort</div><div class=\"ans\">x</div><div class=\"lbl\">Kommentar</div><div>y</div>")
-        )
-    }
-
-    @Test
     fun ankiCardsKeepTheirTemplateNumber() {
         val qs = AnkiNotes.parseNoteWithTemplates(
             arrayOf("F", "B"), arrayOf("Front", "Back"),
@@ -157,23 +140,21 @@ class SharedLogicTest {
     }
 
     @Test
-    fun cardsWithoutDarkVariantShowLight() {
-        val nightCss = ".nightMode .card{color:#eee}"
-        val lightCss = ".card{color:black}"
-        assertFalse(CardDocument.isLight(nightCss))
-        assertFalse(CardDocument.isLight("")) // no deck CSS: the app's dark style
-        assertTrue(CardDocument.isLight(lightCss))
-        assertFalse(CardDocument.styles(nightCss).contains("background: transparent !important"))
-        assertTrue(CardDocument.styles("").contains("background: transparent !important"))
-        assertTrue(CardDocument.styles(lightCss).contains(".card { color: #000; background-color: #fff; }"))
-        assertTrue(CardDocument.body("Q", null, nightCss).contains("card nightMode night_mode"))
-        assertFalse(CardDocument.body("Q", null, lightCss).contains("nightMode"))
+    fun ankiCardsShowAsAnkiDoes() {
+        val css = ".card{color:black}"
+        val front = CardDocument.body("Q", null, css)
+        assertEquals("<div class=\"anki-root\"><div class=\"card nightMode night_mode\">Q</div></div>", front)
+        assertTrue(CardDocument.body("Q", "A", css).contains(">Q<hr id=answer>A</div>"))
+        // The deck's CSS comes last, so it decides everything
+        assertTrue(CardDocument.styles(css).endsWith(css))
+        assertFalse(CardDocument.styles(css).contains("!important"))
     }
 
     @Test
-    fun cardBodyPutsAnswerAboveQuestion() {
+    fun cardsWithoutDeckCssUseAppStyle() {
         val body = CardDocument.body("Q", "A", "")
         assertTrue(body.indexOf(">A<") < body.indexOf(">Q<"))
+        assertTrue(body.contains("sl-answer"))
         assertFalse(CardDocument.body("Q", null, "").contains("sl-answer"))
         assertEquals("<span class=\"plain\">a &lt; b</span>", CardDocument.plainText("a < b"))
     }

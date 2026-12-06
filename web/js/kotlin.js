@@ -9,7 +9,6 @@ export const Rewards = K.Rewards.getInstance();
 export const LockRules = K.LockRules.getInstance();
 export const AlbumPaths = K.AlbumPaths.getInstance();
 export const AnkiNotes = K.AnkiNotes.getInstance();
-export const CardLayout = K.CardLayout.getInstance();
 export const CardDocument = K.CardDocument.getInstance();
 export const SeedData = K.SeedData.getInstance();
 export const Palette = K.Palette.getInstance();

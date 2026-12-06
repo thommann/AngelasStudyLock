@@ -23,8 +23,6 @@ object Palette {
     const val BORDER = 0xFF3A3A56.toInt()
     const val SURFACE_OVERLAY = 0xFF0C0B12.toInt()
     const val ERROR = 0xFFF2B8B5.toInt()
-    const val CORRECT = 0xFF8FE0A5.toInt()
-    const val CORRECT_BACKGROUND = 0xFF1F3A24.toInt()
 
     /** CSS custom property name to ARGB colour, for the web app. */
     fun cssVariables(): Array<Array<String>> = arrayOf(
@@ -43,8 +41,6 @@ object Palette {
         arrayOf("--border", hex(BORDER)),
         arrayOf("--overlay", hex(SURFACE_OVERLAY)),
         arrayOf("--error", hex(ERROR)),
-        arrayOf("--correct", hex(CORRECT)),
-        arrayOf("--correct-background", hex(CORRECT_BACKGROUND)),
     )
 
     fun hex(argb: Int): String = "#" + (argb and 0xFFFFFF).toString(16).padStart(6, '0')
