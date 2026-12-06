@@ -27,6 +27,8 @@ import javax.inject.Inject
 
 data class StudyState(
     val currentQuestion: Question? = null,
+    /** CSS of the current question's imported note type ("" if none). */
+    val cardCss: String = "",
     val isAnswerRevealed: Boolean = false,
     val currentStreak: Int = 0,
     val earnedMinutesToday: Int = 0,
@@ -176,6 +178,7 @@ class StudyViewModel @Inject constructor(
         } else {
             questionRepository.getNextQuestion()
         }
+        val css = question?.let { questionRepository.getStyleCss(it) } ?: ""
         val onCooldown = if (question == null) {
             val studyableCount = if (selectedIds.isNotEmpty()) {
                 questionRepository.getStudyableCountForAlbums(selectedIds.toList())
@@ -187,6 +190,7 @@ class StudyViewModel @Inject constructor(
         _state.update {
             it.copy(
                 currentQuestion = question,
+                cardCss = css,
                 isAnswerRevealed = false,
                 isLoading = false,
                 noQuestionsAvailable = question == null,

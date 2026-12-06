@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import ai.mannhart.angelasstudylock.data.model.CardStyle
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,22 @@ interface QuestionDao {
 
     @Update
     suspend fun update(question: Question)
+
+    @Query("SELECT * FROM questions WHERE sourceId = :sourceId LIMIT 1")
+    suspend fun findBySourceId(sourceId: String): Question?
+
+    /** A question imported before sourceIds were stored, recognised by its text. */
+    @Query("SELECT * FROM questions WHERE sourceId IS NULL AND questionText = :questionText LIMIT 1")
+    suspend fun findLegacyByText(questionText: String): Question?
+
+    @Query("SELECT id FROM card_styles WHERE css = :css LIMIT 1")
+    suspend fun findStyleId(css: String): Long?
+
+    @Insert
+    suspend fun insertStyle(style: CardStyle): Long
+
+    @Query("SELECT css FROM card_styles WHERE id = :id")
+    suspend fun getStyleCss(id: Long): String?
 
     @Query("DELETE FROM questions WHERE id = :id")
     suspend fun deleteById(id: Long)

@@ -4,7 +4,7 @@
 import * as S from './store.js';
 import { requestPersistence } from './db.js';
 import {
-  Defaults, AlbumPaths, CardLayout, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
+  Defaults, AlbumPaths, CardDocument, CardLayout, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
 } from './kotlin.js';
 import { icon } from './icons.js';
 import { richHtml, hydrateMedia, escapeHtml, forgetMedia } from './html.js';
@@ -126,10 +126,7 @@ function studyView() {
     const albumName = albumLeaf(q.albumId);
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
-      <article class="card question${st.revealed ? ' revealed' : ''}">
-        ${st.revealed ? `<div class="answer rich">${richHtml(CardLayout.answerHtml(q.answerText))}</div>` : ''}
-        <div class="rich q-text">${richHtml(q.questionText)}</div>
-      </article>
+      <article class="card question${st.revealed ? ' revealed' : ''}" data-card></article>
       <div class="actions">${st.revealed
         ? `<button class="btn outline warn" data-action="wrong">${icon('close', 20)} Wrong</button>
            <button class="btn primary" data-action="correct">${icon('check', 20)} Correct</button>`
@@ -489,10 +486,28 @@ function view() {
   return lockHome();
 }
 
+/**
+ * Fills the study card: the question (and the answer, once revealed) styled with its deck's CSS,
+ * as Anki shows it, in a shadow root so deck CSS and app CSS stay apart (CardDocument).
+ */
+function mountCard() {
+  const host = $main.querySelector('[data-card]');
+  const q = ui.study.current;
+  if (!host || !q) return;
+  const css = S.styleCss(q);
+  const html = (text) => richHtml(text, { keepClasses: true });
+  // Questions imported without their deck's CSS still get correct options highlighted
+  const answer = ui.study.revealed ? html(css ? q.answerText : CardLayout.answerHtml(q.answerText)) : null;
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${CardDocument.styles(css)}</style>${CardDocument.body(html(q.questionText), answer)}`;
+  hydrateMedia(root);
+}
+
 function render() {
   const scroll = window.scrollY;
   $main.innerHTML = view();
   hydrateMedia($main);
+  mountCard();
   $nav.innerHTML = TABS.map((t) => `<button class="${t.id === ui.tab ? 'active' : ''}" data-action="tab" data-tab="${t.id}">
     <span class="nav-icon">${icon(t.icon)}</span><span>${t.label}</span></button>`).join('');
   window.scrollTo(0, scroll);
@@ -769,9 +784,10 @@ const changes = {
     try {
       const { parseApkg } = await import('./anki.js');
       const result = await parseApkg(file);
-      const total = await S.importQuestions(result.questionsByDeck, result.media);
+      const { added, updated } = await S.importQuestions(result.questionsByDeck, result.media);
       const decks = [...result.questionsByDeck.keys()].map((d) => `'${d}'`).join(', ');
-      qs.importMessage = `Imported ${total} questions into ${decks}`;
+      qs.importMessage = `Imported ${added + updated} questions into ${decks}`
+        + (updated ? ` (${updated} already here were updated, keeping their progress)` : '');
       ui.study.loaded = false;
     } catch (err) {
       qs.importMessage = `Import failed: ${err.message}`;

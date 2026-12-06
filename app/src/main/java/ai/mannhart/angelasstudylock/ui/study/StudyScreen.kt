@@ -1,5 +1,6 @@
 package ai.mannhart.angelasstudylock.ui.study
 
+import ai.mannhart.angelasstudylock.shared.CardDocument
 import ai.mannhart.angelasstudylock.shared.CardLayout
 import ai.mannhart.angelasstudylock.shared.Defaults
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
@@ -297,12 +298,13 @@ fun StudyScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Question Card
-                    val cardScrollState = rememberScrollState()
-                    LaunchedEffect(state.isAnswerRevealed) {
-                        if (state.isAnswerRevealed) {
-                            cardScrollState.animateScrollTo(0)
-                        }
+                    // Question card, with its deck's CSS as Anki shows it (CardDocument)
+                    val css = state.cardCss
+                    val page = remember(question, state.isAnswerRevealed, css) {
+                        val answer = if (!state.isAnswerRevealed) null
+                        // Questions imported without their deck's CSS still get correct options highlighted
+                        else CardDocument.contentHtml(if (css.isEmpty()) CardLayout.answerHtml(question.answerText) else question.answerText)
+                        CardDocument.page(CardDocument.contentHtml(question.questionText), answer, css)
                     }
 
                     Card(
@@ -314,42 +316,7 @@ fun StudyScreen(
                         ),
                         shape = RoundedCornerShape(18.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(cardScrollState)
-                                .padding(24.dp),
-                            verticalArrangement = if (state.isAnswerRevealed) Arrangement.Top else Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            if (state.isAnswerRevealed) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                                        HtmlText(
-                                            html = CardLayout.answerHtml(question.answerText),
-                                            modifier = Modifier.fillMaxWidth(),
-                                            fontSize = 17.sp,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
-
-                            HtmlText(
-                                html = question.questionText,
-                                modifier = Modifier.fillMaxWidth(),
-                                fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
-                            )
-                        }
+                        CardWebView(page = page, modifier = Modifier.fillMaxSize())
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

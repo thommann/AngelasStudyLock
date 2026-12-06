@@ -5,12 +5,18 @@ import ai.mannhart.angelasstudylock.data.datastore.UsagePreferences
 import ai.mannhart.angelasstudylock.data.db.AlbumStatusCount
 import ai.mannhart.angelasstudylock.data.db.StatusCount
 import ai.mannhart.angelasstudylock.data.db.QuestionDao
+import ai.mannhart.angelasstudylock.data.model.CardStyle
 import ai.mannhart.angelasstudylock.data.model.StudyStatus
 import ai.mannhart.angelasstudylock.data.model.Question
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** An imported card: the question to store and the CSS of its note type ("" if none). */
+data class ImportedCard(val question: Question, val css: String)
+
+data class ImportCounts(val added: Int, val updated: Int)
 
 @Singleton
 class QuestionRepository @Inject constructor(
@@ -106,6 +112,47 @@ class QuestionRepository @Inject constructor(
     suspend fun insertQuestions(questions: List<Question>) = questionDao.insertAll(questions)
 
     suspend fun insertQuestion(question: Question) = questionDao.insert(question)
+
+    /** CSS of the question's imported note type, or "" if it has none. */
+    suspend fun getStyleCss(question: Question): String =
+        question.styleId?.let { questionDao.getStyleCss(it) } ?: ""
+
+    /**
+     * Adds imported [cards] to [albumId]. A card imported before (same sourceId, or from before
+     * sourceIds with the same question text) is updated in place instead, keeping its album and
+     * study progress. Returns how many were added and how many updated.
+     */
+    suspend fun importCards(albumId: Long, cards: List<ImportedCard>): ImportCounts {
+        val styleIds = mutableMapOf<String, Long?>()
+        var added = 0
+        var updated = 0
+        val toInsert = mutableListOf<Question>()
+        for (card in cards) {
+            val styleId = styleIds.getOrPut(card.css) {
+                if (card.css.isEmpty()) null
+                else questionDao.findStyleId(card.css) ?: questionDao.insertStyle(CardStyle(css = card.css))
+            }
+            val q = card.question
+            val existing = q.sourceId?.let { questionDao.findBySourceId(it) }
+                ?: questionDao.findLegacyByText(q.questionText)
+            if (existing != null) {
+                questionDao.update(
+                    existing.copy(
+                        questionText = q.questionText,
+                        answerText = q.answerText,
+                        styleId = styleId,
+                        sourceId = q.sourceId
+                    )
+                )
+                updated++
+            } else {
+                toInsert.add(q.copy(albumId = albumId, styleId = styleId))
+                added++
+            }
+        }
+        questionDao.insertAll(toInsert)
+        return ImportCounts(added, updated)
+    }
 
     suspend fun deleteQuestion(id: Long) = questionDao.deleteById(id)
 

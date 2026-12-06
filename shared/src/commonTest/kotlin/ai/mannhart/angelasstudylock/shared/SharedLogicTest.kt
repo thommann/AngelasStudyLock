@@ -94,7 +94,7 @@ class SharedLogicTest {
         val qs = AnkiNotes.parseNote(arrayOf("{{c1::Paris}} is in {{c2::France::country}}", "extra"), isCloze = true)
         assertEquals(2, qs.size)
         assertEquals(QuestionAnswer("<b>[...]</b> is in France", "Paris<br>extra"), qs[0])
-        assertEquals(QuestionAnswer("Paris is in <b>[country]</b>", "France<br>extra"), qs[1])
+        assertEquals(QuestionAnswer("Paris is in <b>[country]</b>", "France<br>extra", 1), qs[1])
     }
 
     @Test
@@ -135,6 +135,42 @@ class SharedLogicTest {
             "<div><small>RICHTIGE ANTWORT</small></div><div class=\"ans\">x</div><br><div><small>KOMMENTAR</small></div><div>y</div>",
             CardLayout.answerHtml("<div class=\"lbl\">Richtige Antwort</div><div class=\"ans\">x</div><div class=\"lbl\">Kommentar</div><div>y</div>")
         )
+    }
+
+    @Test
+    fun ankiCardsKeepTheirTemplateNumber() {
+        val qs = AnkiNotes.parseNoteWithTemplates(
+            arrayOf("F", "B"), arrayOf("Front", "Back"),
+            arrayOf("{{Front}}", "{{Back}}"), arrayOf("{{Back}}", "{{Front}}"), isCloze = false
+        )
+        assertEquals(listOf(0, 1), qs.map { it.ord })
+        assertEquals("anki:abc/1", AnkiNotes.sourceId("abc", 1))
+    }
+
+    @Test
+    fun cardCssIsSanitized() {
+        val css = "@import url('https://x.test/a.css');.a{background:url(https://x.test/t.png)}</style><script>"
+        val clean = CardDocument.sanitizeCss(css)
+        assertFalse(clean.contains("x.test"))
+        assertFalse(clean.contains("</style", ignoreCase = true))
+        assertTrue(clean.contains(".a{background:none}"))
+    }
+
+    @Test
+    fun cardStylesUseDeckNightModeWhenPresent() {
+        val night = CardDocument.styles(".nightMode .card{color:#eee}")
+        val light = CardDocument.styles(".card{color:black}")
+        assertTrue(night.contains(".nightMode .card{color:#eee}"))
+        assertFalse(night.contains("!important; }\n.card { color:"))
+        assertTrue(light.contains(".card { color: ${Palette.hex(Palette.TEXT_PRIMARY)} !important; }"))
+    }
+
+    @Test
+    fun cardBodyPutsAnswerAboveQuestion() {
+        val body = CardDocument.body("Q", "A")
+        assertTrue(body.indexOf(">A<") < body.indexOf(">Q<"))
+        assertFalse(CardDocument.body("Q", null).contains("sl-answer"))
+        assertEquals("<span class=\"plain\">a &lt; b</span>", CardDocument.plainText("a < b"))
     }
 
     @Test

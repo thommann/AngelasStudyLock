@@ -6,6 +6,7 @@ import androidx.room.TypeConverters
 import ai.mannhart.angelasstudylock.data.model.Album
 import ai.mannhart.angelasstudylock.data.model.BlockScheduleEntry
 import ai.mannhart.angelasstudylock.data.model.BlockedApp
+import ai.mannhart.angelasstudylock.data.model.CardStyle
 import ai.mannhart.angelasstudylock.data.model.DailyLimit
 import ai.mannhart.angelasstudylock.data.model.HourlyLimit
 import ai.mannhart.angelasstudylock.data.model.Question
@@ -19,9 +20,10 @@ import ai.mannhart.angelasstudylock.data.model.Quote
         HourlyLimit::class,
         BlockScheduleEntry::class,
         Quote::class,
-        Album::class
+        Album::class,
+        CardStyle::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

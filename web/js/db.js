@@ -1,7 +1,7 @@
 // Minimal promise wrapper around IndexedDB: the web app's equivalent of Room + DataStore.
 
 const DB_NAME = 'angelas-study-lock';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2: styles
 
 /** Object stores and their key paths. */
 export const STORES = {
@@ -10,6 +10,7 @@ export const STORES = {
   quotes: 'id',
   schedule: 'id',
   media: 'name', // { name, blob } images imported from Anki decks
+  styles: 'id',  // { id, css } CSS of imported Anki note types, shared by their questions
   kv: 'key',     // { key, value } settings, limits, usage
 };
 

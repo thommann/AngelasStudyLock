@@ -68,11 +68,20 @@ object DatabaseModule {
             }
         }
 
+        val migration4to5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS card_styles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, css TEXT NOT NULL)")
+                db.execSQL("ALTER TABLE questions ADD COLUMN styleId INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE questions ADD COLUMN sourceId TEXT DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_questions_sourceId ON questions (sourceId)")
+            }
+        }
+
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "studylock.db"
-        ).addMigrations(migration1to2, migration2to3, migration3to4)
+        ).addMigrations(migration1to2, migration2to3, migration3to4, migration4to5)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)

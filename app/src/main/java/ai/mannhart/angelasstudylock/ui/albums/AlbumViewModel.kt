@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class AlbumsScreenState(
@@ -273,14 +275,15 @@ class AlbumViewModel @Inject constructor(
         viewModelScope.launch {
             _importState.update { it.copy(isImporting = true, importMessage = null) }
             try {
-                val result = AnkiImporter.import(context, uri)
-                for ((deckName, questions) in result.questionsByDeck) {
+                val result = withContext(Dispatchers.IO) { AnkiImporter.import(context, uri) }
+                var updated = 0
+                for ((deckName, cards) in result.questionsByDeck) {
                     val albumId = albumRepository.getOrCreateAlbum(deckName)
-                    val mapped = questions.map { it.copy(albumId = albumId) }
-                    questionRepository.insertQuestions(mapped)
+                    updated += questionRepository.importCards(albumId, cards).updated
                 }
                 val deckNames = result.questionsByDeck.keys.joinToString(", ") { "'$it'" }
-                _importState.update { it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames") }
+                val note = if (updated > 0) " ($updated already here were updated, keeping their progress)" else ""
+                _importState.update { it.copy(isImporting = false, importMessage = "Imported ${result.totalCount} questions into $deckNames$note") }
             } catch (e: Exception) {
                 _importState.update { it.copy(isImporting = false, importMessage = "Import failed: ${e.message}") }
             }

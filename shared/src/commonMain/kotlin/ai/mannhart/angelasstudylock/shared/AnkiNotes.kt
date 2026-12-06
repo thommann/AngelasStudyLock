@@ -5,8 +5,9 @@ package ai.mannhart.angelasstudylock.shared
 import kotlin.js.ExperimentalJsExport
 import kotlin.js.JsExport
 
+/** One card of a note: [ord] is its template (or cloze) number, counted from 0. */
 @JsExport
-data class QuestionAnswer(val question: String, val answer: String)
+data class QuestionAnswer(val question: String, val answer: String, val ord: Int = 0)
 
 /**
  * Turns Anki notes into questions. The platforms only unzip the .apkg and read its SQLite
@@ -26,6 +27,12 @@ object AnkiNotes {
     private val sound = Regex("""\[sound:[^\]]+\]""")
     private val answerSeparator = Regex("""^\s*<hr\s+id=["']?answer["']?\s*/?>""", RegexOption.IGNORE_CASE)
     private val cloze = Regex("""\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}""")
+
+    /**
+     * Stable id of an imported card, from the note's `guid` and the card's [QuestionAnswer.ord]:
+     * importing the deck again updates the question instead of adding a copy.
+     */
+    fun sourceId(noteGuid: String, ord: Int): String = "anki:$noteGuid/$ord"
 
     /** Prefixes relative image sources with [mediaPrefix] and removes [sound:...] tags. */
     fun resolveMediaPaths(html: String, mediaPrefix: String): String =
@@ -68,7 +75,7 @@ object AnkiNotes {
             val answer = AnkiTemplate.render(afmt, values + ("FrontSide" to ""))
                 .replace(answerSeparator, "")
                 .trim()
-            if (AnkiTemplate.hasContent(answer)) result.add(QuestionAnswer(question, answer))
+            if (AnkiTemplate.hasContent(answer)) result.add(QuestionAnswer(question, answer, i))
         }
         return result.toTypedArray()
     }
@@ -97,7 +104,7 @@ object AnkiNotes {
             }
             val a = answerParts.joinToString(", ").let { if (extra.isNotBlank()) "$it<br>$extra" else it }
             if (questionText.isNotBlank() && a.isNotBlank()) {
-                result.add(QuestionAnswer(questionText.trim(), a.trim()))
+                result.add(QuestionAnswer(questionText.trim(), a.trim(), num - 1))
             }
         }
         return result.toTypedArray()
