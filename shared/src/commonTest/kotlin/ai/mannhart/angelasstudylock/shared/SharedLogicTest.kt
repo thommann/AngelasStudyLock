@@ -125,7 +125,7 @@ class SharedLogicTest {
         val answer = "<div class=\"ln\">a) x</div><div class=\"ln ok\"><b>b) y (X)</b></div>"
         val out = CardLayout.highlightCorrectOptions(answer)
         assertTrue(out.startsWith("<div class=\"ln\">a) x</div><div style="))
-        assertTrue(out.contains(">✔ <b>b) y (X)</b></span></div>"))
+        assertTrue(out.contains("><b>b) y (X)</b></span></div>"))
         assertEquals("<b>56</b>", CardLayout.highlightCorrectOptions("<b>56</b>"))
     }
 

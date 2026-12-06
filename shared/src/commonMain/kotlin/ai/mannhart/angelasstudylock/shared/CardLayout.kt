@@ -23,8 +23,8 @@ object CardLayout {
     /**
      * [answer] as the study screen shows it. Decks style their cards with their own CSS, which is
      * not imported, so the parts that matter get inline markup that both the web and Android's
-     * HTML renderer understand: options marked correct (by a class such as `ok`) turn green with
-     * a check mark, and section labels (class `lbl`) get a blank line above them and small capitals.
+     * HTML renderer understand: options marked correct (by a class such as `ok`) turn green,
+     * and section labels (class `lbl`) get a blank line above them and small capitals.
      */
     fun answerHtml(answer: String): String = highlightCorrectOptions(spaceLabels(answer))
 
@@ -33,7 +33,7 @@ object CardLayout {
         val fg = Palette.hex(Palette.CORRECT)
         val bg = Palette.hex(Palette.CORRECT_BACKGROUND)
         "<$tag style=\"background-color:$bg;border-left:4px solid $fg;border-radius:4px;padding:4px 8px;margin:2px 0\">" +
-            "<span style=\"color:$fg;background-color:$bg\">✔ ${it.groupValues[5]}</span></$tag>"
+            "<span style=\"color:$fg;background-color:$bg\">${it.groupValues[5]}</span></$tag>"
     }
 
     private fun spaceLabels(answer: String): String = answer.replace(labelBlock) {
