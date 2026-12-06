@@ -23,32 +23,28 @@ Every push to `main` builds a signed release APK and publishes it as a **GitHub 
 
 ## Distribution
 
-All builds go through the **Release** GitHub Actions workflow (`.github/workflows/release.yml`), which builds the signed APK and:
+All builds go through the **Release** GitHub Actions workflow (`.github/workflows/release.yml`), which builds the signed APK and publishes it as a GitHub Release:
 
-| Trigger | GitHub Release | Firebase App Distribution |
-|---|---|---|
-| Push to `main` | ✅ tag `v<last tag>-b<run>` (e.g. `v1.1.2-b9`) | — |
-| Tag push `v*` | ✅ tag `v1.2.3` | ✅ |
-| Manual run (Actions tab) | ✅ | ✅ |
+| Trigger | GitHub Release tag |
+|---|---|
+| Push to `main` | last version with patch +1 (e.g. `v1.1.2` → `v1.1.3`) |
+| Tag push `v*` | `v1.2.3` |
+| Manual run (Actions tab) | `v<version name>` |
 
 The version code is the workflow run number, so every build is installable over the previous one.
 
-### Publish a versioned release
+### Bump minor or major version
+
+Every push to `main` only increases the patch number. For a minor or major bump, push a tag:
 
 ```bash
-git tag v1.2.3
-git push origin v1.2.3
+git tag v1.2.0
+git push origin v1.2.0
 ```
+
+Later pushes to `main` continue from there (`v1.2.1`, `v1.2.2`, …).
 
 Or go to Actions > Release > Run workflow and optionally provide a version name and release notes.
-
-### Managing testers
-
-Add or remove testers in the [Firebase Console](https://console.firebase.google.com/project/angelasstudylock/appdistribution) under App Distribution, or via CLI:
-
-```bash
-firebase appdistribution:testers:add email@example.com --project angelasstudylock
-```
 
 ## Tech stack
 

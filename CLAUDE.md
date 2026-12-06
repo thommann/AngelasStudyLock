@@ -18,12 +18,11 @@ Angela's Study Lock is an Android app that manages screen time based on study ac
 GitHub Actions workflows in `.github/workflows/`:
 
 - **ci.yml** — Runs unit tests on push/PR to main
-- **release.yml** — Builds signed APK, publishes it as a GitHub Release (downloadable/sideloadable APK) and distributes via Firebase App Distribution
+- **release.yml** — Builds signed APK and publishes it as a GitHub Release (downloadable/sideloadable APK)
   - Triggers: push to `main`, tag push (`v*`), or manual (`workflow_dispatch`)
-  - Push to `main`: GitHub Release only, tagged `v<last tag>-b<run number>`; no Firebase distribution
-  - Tag push / manual: GitHub Release + Firebase distribution
-  - Version is derived from tag name (or last tag + build number); versionCode from run number
-  - Firebase auth: `FIREBASE_SERVICE_ACCOUNT` secret (GCP service account JSON)
+  - Push to `main` (or manual run without version): increases the patch of the highest `vX.Y.Z` tag and tags the release with it (e.g. `v1.1.2` → `v1.1.3`)
+  - Minor/major bumps only via tag push (e.g. `git tag v1.2.0`); later pushes to `main` continue from there (`v1.2.1`, …)
+  - versionCode is the workflow run number
 
 ### Deploying
 
@@ -31,7 +30,7 @@ All deploys go through the GitHub Actions release workflow — do not build and 
 
 Every push to `main` automatically publishes a GitHub Release with the APK.
 
-**Tag push** (versioned release, also distributed via Firebase):
+**Tag push** (versioned release):
 
 ```bash
 git tag v1.0.0
@@ -44,17 +43,10 @@ git push origin v1.0.0
 
 - `RELEASE_KEYSTORE_BASE64` — base64-encoded release keystore
 - `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_PASSWORD` — keystore passwords
-- `GOOGLE_SERVICES_JSON` — Firebase config JSON
-- `FIREBASE_SERVICE_ACCOUNT` — GCP service account JSON key
-
-### Firebase project
-
-Project: `angelasstudylock` — the Gradle plugin is incompatible with AGP 9.x, so distribution uses the Firebase CLI.
 
 ## Key files
 
 - `app/release-keystore.jks` — release signing keystore (not committed)
-- `app/google-services.json` — Firebase config (not committed)
 - `app/schemas/` — Room schema exports (not committed)
 
 ## Debugging
