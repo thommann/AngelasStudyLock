@@ -98,6 +98,29 @@ class SharedLogicTest {
     }
 
     @Test
+    fun ankiRendersCardTemplates() {
+        val names = arrayOf("Frage", "Optionen", "Antwort", "Kommentar")
+        val qfmt = "<div>{{Frage}}</div>{{#Optionen}}<div class=\"opts\">{{Optionen}}</div>{{/Optionen}}"
+        val afmt = "{{FrontSide}}<hr id=answer>{{#Antwort}}<b>{{Antwort}}</b>{{/Antwort}}" +
+            "{{#Kommentar}}<i>{{Kommentar}}</i>{{/Kommentar}}{{^Kommentar}}-{{/Kommentar}}"
+        val qs = AnkiNotes.parseNoteWithTemplates(
+            arrayOf("Q?", "a) x<br>b) y", "b) y", "<br>"), names, arrayOf(qfmt), arrayOf(afmt), isCloze = false
+        )
+        assertEquals(1, qs.size)
+        assertEquals("<div>Q?</div><div class=\"opts\">a) x<br>b) y</div>", qs[0].question)
+        assertEquals("<b>b) y</b>-", qs[0].answer)
+    }
+
+    @Test
+    fun ankiSkipsTemplatesWithEmptyFront() {
+        val qs = AnkiNotes.parseNoteWithTemplates(
+            arrayOf("Front", ""), arrayOf("Front", "Back"),
+            arrayOf("{{Front}}", "{{Back}}"), arrayOf("{{Back}}", "{{text:Front}}"), isCloze = false
+        )
+        assertEquals(0, qs.size) // the first card's back is empty, the second's front is
+    }
+
+    @Test
     fun fallbackDeck() {
         assertEquals("Bio", AnkiNotes.fallbackDeckName(arrayOf("Default", "Bio")))
         assertEquals("Default", AnkiNotes.fallbackDeckName(arrayOf("Default")))

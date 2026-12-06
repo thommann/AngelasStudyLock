@@ -74,7 +74,10 @@ export async function parseApkg(file) {
       const model = models[String(mid)];
       if (!model) continue;
       const fields = AnkiNotes.splitFields(flds, MEDIA_PREFIX);
-      const parsed = AnkiNotes.parseNote(fields, model.type === 1);
+      const tmpls = model.tmpls || [];
+      const parsed = AnkiNotes.parseNoteWithTemplates(
+        fields, (model.flds || []).map((f) => f.name),
+        tmpls.map((t) => t.qfmt || ''), tmpls.map((t) => t.afmt || ''), model.type === 1);
       if (!parsed.length) continue;
       const deck = noteDeck.get(String(id)) || fallbackDeck;
       if (!questionsByDeck.has(deck)) questionsByDeck.set(deck, []);

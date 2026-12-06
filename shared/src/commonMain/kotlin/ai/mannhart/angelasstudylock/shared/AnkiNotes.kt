@@ -24,6 +24,7 @@ object AnkiNotes {
 
     private val imgSrc = Regex("""<img\s+([^>]*?)src=["'](?!file://|https?://|data:)([^"']+)["']""")
     private val sound = Regex("""\[sound:[^\]]+\]""")
+    private val answerSeparator = Regex("""^\s*<hr\s+id=["']?answer["']?\s*/?>""", RegexOption.IGNORE_CASE)
     private val cloze = Regex("""\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}""")
 
     /** Prefixes relative image sources with [mediaPrefix] and removes [sound:...] tags. */
@@ -43,6 +44,34 @@ object AnkiNotes {
             val a = fields[1].trim()
             if (q.isNotBlank() && a.isNotBlank()) arrayOf(QuestionAnswer(q, a)) else emptyArray()
         } else emptyArray()
+
+    /**
+     * Questions for one note rendered through its note type's card templates, as Anki shows
+     * them: one per template whose front is not empty. The back leaves out `{{FrontSide}}`,
+     * because the app shows the question above the answer anyway. Cloze notes, and notes
+     * whose type has no templates, go through [parseNote].
+     */
+    fun parseNoteWithTemplates(
+        fields: Array<String>,
+        fieldNames: Array<String>,
+        questionTemplates: Array<String>,
+        answerTemplates: Array<String>,
+        isCloze: Boolean,
+    ): Array<QuestionAnswer> {
+        if (isCloze || questionTemplates.isEmpty()) return parseNote(fields, isCloze)
+        val values = fieldNames.withIndex().associate { (i, name) -> name to (fields.getOrNull(i) ?: "") }
+        val result = mutableListOf<QuestionAnswer>()
+        for ((i, qfmt) in questionTemplates.withIndex()) {
+            val question = AnkiTemplate.render(qfmt, values).trim()
+            if (!AnkiTemplate.hasContent(question)) continue
+            val afmt = answerTemplates.getOrNull(i) ?: continue
+            val answer = AnkiTemplate.render(afmt, values + ("FrontSide" to ""))
+                .replace(answerSeparator, "")
+                .trim()
+            if (AnkiTemplate.hasContent(answer)) result.add(QuestionAnswer(question, answer))
+        }
+        return result.toTypedArray()
+    }
 
     fun parseCloze(fields: Array<String>): Array<QuestionAnswer> {
         if (fields.isEmpty()) return emptyArray()
