@@ -499,7 +499,7 @@ function mountCard() {
   // Questions imported without their deck's CSS still get correct options highlighted
   const answer = ui.study.revealed ? html(css ? q.answerText : CardLayout.answerHtml(q.answerText)) : null;
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>${CardDocument.styles(css)}</style>${CardDocument.body(html(q.questionText), answer)}`;
+  root.innerHTML = `<style>${CardDocument.styles(css)}</style>${CardDocument.body(html(q.questionText), answer, css)}`;
   hydrateMedia(root);
 }
 

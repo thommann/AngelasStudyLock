@@ -157,19 +157,23 @@ class SharedLogicTest {
     }
 
     @Test
-    fun cardStylesUseDeckNightModeWhenPresent() {
-        val night = CardDocument.styles(".nightMode .card{color:#eee}")
-        val light = CardDocument.styles(".card{color:black}")
-        assertTrue(night.contains(".nightMode .card{color:#eee}"))
-        assertFalse(night.contains("!important; }\n.card { color:"))
-        assertTrue(light.contains(".card { color: ${Palette.hex(Palette.TEXT_PRIMARY)} !important; }"))
+    fun cardsWithoutDarkVariantShowLight() {
+        val nightCss = ".nightMode .card{color:#eee}"
+        val lightCss = ".card{color:black}"
+        assertFalse(CardDocument.isLight(nightCss))
+        assertFalse(CardDocument.isLight("")) // no deck CSS: the app's dark style
+        assertTrue(CardDocument.isLight(lightCss))
+        assertTrue(CardDocument.styles(nightCss).contains("background: transparent !important"))
+        assertTrue(CardDocument.styles(lightCss).contains(".card { color: #000; background-color: #fff; }"))
+        assertTrue(CardDocument.body("Q", null, nightCss).contains("card nightMode night_mode"))
+        assertFalse(CardDocument.body("Q", null, lightCss).contains("nightMode"))
     }
 
     @Test
     fun cardBodyPutsAnswerAboveQuestion() {
-        val body = CardDocument.body("Q", "A")
+        val body = CardDocument.body("Q", "A", "")
         assertTrue(body.indexOf(">A<") < body.indexOf(">Q<"))
-        assertFalse(CardDocument.body("Q", null).contains("sl-answer"))
+        assertFalse(CardDocument.body("Q", null, "").contains("sl-answer"))
         assertEquals("<span class=\"plain\">a &lt; b</span>", CardDocument.plainText("a < b"))
     }
 
