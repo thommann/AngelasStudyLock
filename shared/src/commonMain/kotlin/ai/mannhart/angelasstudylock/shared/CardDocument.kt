@@ -10,10 +10,11 @@ import kotlin.js.JsExport
  * from. Android puts [page] in a WebView; the web app puts [styles] and [body] in a shadow root,
  * so deck CSS and app CSS never touch each other.
  *
- * Decks with night-mode rules, and cards without deck CSS, render dark on the app's surface:
- * the `.card` element also carries the `nightMode` / `night_mode` classes that decks use for
- * their dark variants. Decks without night-mode rules render as designed, on a white card, as
- * Anki shows them in light mode ([isLight]).
+ * A card with deck CSS is a rounded panel styled entirely by the deck, as Anki shows it. Decks
+ * with night-mode rules render in Anki's night mode: the `.card` element also carries the
+ * `nightMode` / `night_mode` classes, over Anki's dark defaults. Decks without them render in
+ * light mode, over Anki's black-on-white defaults ([isLight]). Cards without deck CSS (added in
+ * the app, or imported before CSS was kept) use the app's own dark style.
  */
 @JsExport
 object CardDocument {
@@ -21,6 +22,10 @@ object CardDocument {
     private val cssImport = Regex("""@import[^;]*;?""", RegexOption.IGNORE_CASE)
     private val cssUrl = Regex("""url\s*\([^)]*\)""", RegexOption.IGNORE_CASE)
     private val styleEnd = Regex("""</style""", RegexOption.IGNORE_CASE)
+
+    /** Anki's night-mode text and card colours, for decks whose dark variant leaves them unset. */
+    private const val ANKI_NIGHT_TEXT = "#fcfcfc"
+    private const val ANKI_NIGHT_CANVAS = "#2c2c2c"
 
     /**
      * [css] without what would fetch anything (`@import`, `url(…)`: remote fonts, images,
@@ -56,15 +61,18 @@ object CardDocument {
 
                 """.trimIndent()
             )
-            // Before the deck's CSS, so the deck can change them: Anki's light defaults, or the app's colours
-            if (light) append(".card { color: #000; background-color: #fff; }\n.sl-answer { overflow: hidden; }\n")
-            else append(".card { color: $text; }\n.sl-answer { background: $accentDark; padding: 16px; }\n")
+            // Before the deck's CSS, so the deck can change them: Anki's defaults for the mode,
+            // or the app's own style for cards without deck CSS.
+            when {
+                deckCss.isBlank() -> append(".card { color: $text; }\n.sl-answer { background: $accentDark; padding: 16px; }\n")
+                light -> append(".card { color: #000; background-color: #fff; }\n.sl-answer { overflow: hidden; }\n")
+                else -> append(".card { color: $ANKI_NIGHT_TEXT; background-color: $ANKI_NIGHT_CANVAS; }\n.sl-answer { overflow: hidden; }\n")
+            }
             append(sanitizeCss(deckCss))
-            // Text is always left-aligned. A dark card sits on the app's surface, not on the deck's
-            // page colour; a light card is a rounded white panel.
+            // Text is always left-aligned; a deck card is a rounded panel in its own colours.
             append("\n.card { text-align: left !important; max-width: none !important; margin: 0 !important; ")
-            if (light) append("padding: 16px !important; border-radius: 10px; }\n")
-            else append("padding: 0 !important; background: transparent !important; }\n")
+            if (deckCss.isBlank()) append("padding: 0 !important; background: transparent !important; }\n")
+            else append("padding: 16px !important; border-radius: 10px; }\n")
         }
     }
 

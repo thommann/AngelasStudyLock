@@ -163,7 +163,8 @@ class SharedLogicTest {
         assertFalse(CardDocument.isLight(nightCss))
         assertFalse(CardDocument.isLight("")) // no deck CSS: the app's dark style
         assertTrue(CardDocument.isLight(lightCss))
-        assertTrue(CardDocument.styles(nightCss).contains("background: transparent !important"))
+        assertFalse(CardDocument.styles(nightCss).contains("background: transparent !important"))
+        assertTrue(CardDocument.styles("").contains("background: transparent !important"))
         assertTrue(CardDocument.styles(lightCss).contains(".card { color: #000; background-color: #fff; }"))
         assertTrue(CardDocument.body("Q", null, nightCss).contains("card nightMode night_mode"))
         assertFalse(CardDocument.body("Q", null, lightCss).contains("nightMode"))
