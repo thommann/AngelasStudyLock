@@ -12,6 +12,7 @@ import java.time.ZoneId
 object UsageStatsHelper {
 
     private val tracker = ForegroundTracker()
+    private val pipTracker = PipTracker()
 
     @Volatile
     private var lastQueryEndMs: Long = 0L
@@ -36,10 +37,19 @@ object UsageStatsHelper {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             tracker.processEvent(event.eventType, event.packageName, event.timeStamp)
+            pipTracker.processEvent(event.eventType, event.packageName, event.className, event.timeStamp)
         }
         lastQueryEndMs = now
         return tracker.current(now)
     }
+
+    /**
+     * The package out of [packages] that is playing in a picture-in-picture window, or null.
+     * Reflects the events read by the last [getCurrentForegroundPackage] call.
+     */
+    @Synchronized
+    fun getPictureInPicture(packages: List<String>): PipTracker.Pip? =
+        pipTracker.current(packages, System.currentTimeMillis())
 
     /**
      * Clears the cached foreground state. The next `getCurrentForegroundPackage` call will
@@ -49,6 +59,7 @@ object UsageStatsHelper {
     @Synchronized
     fun resetForegroundCache() {
         tracker.reset()
+        pipTracker.reset()
         lastQueryEndMs = System.currentTimeMillis()
     }
 
@@ -86,7 +97,8 @@ object UsageStatsHelper {
      * foreground time — breaking hourly resets entirely. This method replaces it with
      * precise per-event accounting.
      *
-     * Only completed sessions (RESUMED→PAUSED pairs) are counted. Still-in-foreground
+     * Only completed sessions (RESUMED→PAUSED pairs, plus time in picture-in-picture, see
+     * [computePipUsageFromEvents]) are counted. Still-in-foreground
      * sessions are intentionally excluded because [ai.mannhart.angelasstudylock.service.SessionTimer]
      * handles the real-time in-progress projection separately.
      */
@@ -110,13 +122,60 @@ object UsageStatsHelper {
         val event = UsageEvents.Event()
 
         val rawEvents = mutableListOf<Triple<Int, String, Long>>()
+        val activityEvents = mutableListOf<ActivityEvent>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val pkg = event.packageName ?: continue
             rawEvents.add(Triple(event.eventType, pkg, event.timeStamp))
+            activityEvents.add(ActivityEvent(event.eventType, pkg, event.className, event.timeStamp))
         }
 
-        return computeUsageFromEvents(rawEvents, blockedSet, windowStartMs)
+        return computeUsageFromEvents(rawEvents, blockedSet, windowStartMs) +
+                computePipUsageFromEvents(activityEvents, blockedSet, windowStartMs)
+    }
+
+    internal data class ActivityEvent(
+        val type: Int,
+        val packageName: String,
+        val className: String?,
+        val timestamp: Long
+    )
+
+    /**
+     * Total time from [windowStartMs] on during which one of [blockedPackages] was in a
+     * picture-in-picture window and none was in the foreground (that time is counted by
+     * [computeUsageFromEvents]). A window that is still open is not counted, because
+     * SessionTimer covers it.
+     */
+    internal fun computePipUsageFromEvents(
+        events: List<ActivityEvent>,
+        blockedPackages: Set<String>,
+        windowStartMs: Long
+    ): Duration {
+        val pips = PipTracker()
+        var totalMs = 0L
+        var since: Long? = null
+
+        for (event in events) {
+            // Screen and shutdown events come from the system and end every PiP
+            val isActivityEvent = event.type == UsageEvents.Event.ACTIVITY_RESUMED ||
+                    event.type == UsageEvents.Event.ACTIVITY_PAUSED ||
+                    event.type == UsageEvents.Event.ACTIVITY_STOPPED
+            if (isActivityEvent && event.packageName !in blockedPackages) continue
+
+            pips.processEvent(event.type, event.packageName, event.className, event.timestamp)
+            val inPip = pips.isOnlyPausedVisible()
+            val start = since
+            if (start == null) {
+                if (inPip) since = event.timestamp
+            } else if (!inPip) {
+                if (event.timestamp - start >= PipTracker.PIP_GRACE_MS && event.timestamp > windowStartMs) {
+                    totalMs += event.timestamp - start.coerceAtLeast(windowStartMs)
+                }
+                since = null
+            }
+        }
+        return Duration.ofMillis(totalMs)
     }
 
     /**

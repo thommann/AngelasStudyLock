@@ -37,6 +37,7 @@ class AppMonitorService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlayManager: BlockOverlayManager? = null
+    private val pipBlocker by lazy { PipBlocker(this) }
     private var isMonitoring = false
 
     @Inject lateinit var blockConfigRepository: BlockConfigRepository
@@ -148,12 +149,19 @@ class AppMonitorService : Service() {
 
     private suspend fun checkForegroundApp() {
         refreshCacheIfNeeded()
-        val foregroundPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
+        val resumedPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
 
         val dailyLimit = cachedDailyLimit
         val hourlyLimit = cachedHourlyLimit
         val earnedMinutes = usagePreferences.earnedMinutes.first()
         val blockedPackages = cachedBlockedPackages
+
+        // A blocked app playing in a picture-in-picture window counts as being in use, even
+        // though the launcher or another app is in the foreground.
+        val pip = if (resumedPkg in blockedPackages) null
+                  else UsageStatsHelper.getPictureInPicture(blockedPackages)
+        val foregroundPkg = pip?.packageName ?: resumedPkg
+
         val totalTodayMs = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMillis()
         val totalThisHourMs = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMillis()
         val idleStats = "\uD83D\uDD52 Today: ${totalTodayMs / 60_000}m / ${dailyLimit}m\n\u23F3 This hour: ${totalThisHourMs / 60_000}m / ${hourlyLimit}m\n\u2B50 Earned: +${earnedMinutes}m"
@@ -182,9 +190,12 @@ class AppMonitorService : Service() {
             return
         }
 
-        // --- Blocked app is in the foreground ---
+        // --- Blocked app is in the foreground or in picture-in-picture ---
 
         val now = System.currentTimeMillis()
+        // The time before entering picture-in-picture is already in the recorded usage, so
+        // picture-in-picture gets its own session.
+        val sessionKey = if (pip != null) "$foregroundPkg#pip" else foregroundPkg
         val isOverlayShowing = overlayManager?.isShowing() == true
 
         // Time-window boundaries — computed before the mutex so the windowed
@@ -200,7 +211,7 @@ class AppMonitorService : Service() {
                 sessionTimer.onOverlayShown(now)
             } else {
                 sessionTimer.onOverlayDismissed()
-                sessionTimer.onBlockedForeground(foregroundPkg, now)
+                sessionTimer.onBlockedForeground(sessionKey, now)
             }
             activeSessionMs = sessionTimer.activeSessionMs(now)
             sessionMsInDay = sessionTimer.activeSessionMsInWindow(dayStartMs, now)
@@ -248,7 +259,7 @@ class AppMonitorService : Service() {
         val hourlyExceeded = usedMinutesThisHour >= hourlyLimit
         val anyLimitExceeded = dailyExceeded || hourlyExceeded
 
-        Log.d(TAG, "pkg=$foregroundPkg session=${activeSessionMs / 1000}s " +
+        Log.d(TAG, "pkg=$foregroundPkg pip=${pip != null} session=${activeSessionMs / 1000}s " +
                 "today=${usedMinutesToday}m/${dailyLimit}m " +
                 "hour=${usedMinutesThisHour}m/${hourlyLimit}m " +
                 "earned=${earnedMinutes}m consuming=${consumptionStartMs > 0} " +
@@ -264,6 +275,20 @@ class AppMonitorService : Service() {
             ).toString()
         } catch (_: Exception) { foregroundPkg }
 
+        fun block(reason: String) {
+            mainHandler.post {
+                if (pip != null) {
+                    overlayManager?.hideBlockScreen()
+                    pipBlocker.block(pip, now)
+                } else {
+                    overlayManager?.showBlockScreen(
+                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
+                        dailyLimit, hourlyLimit, earnedMinutes, reason, quote
+                    )
+                }
+            }
+        }
+
         var usingEarnedTime = false
 
         when {
@@ -273,19 +298,14 @@ class AppMonitorService : Service() {
                     resetConsumption()
                     sessionTimer.onOverlayShown(now)
                 }
-                if (frozenRecordedTodayMs < 0) {
+                if (pip == null && frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
                     frozenAtDayStartMs = dayStartMs
                     frozenAtHourStartMs = hourStartMs
                 }
                 val reason = LockRules.SCHEDULE_BLOCK_REASON
-                mainHandler.post {
-                    overlayManager?.showBlockScreen(
-                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
-                        dailyLimit, hourlyLimit, earnedMinutes, reason, quote
-                    )
-                }
+                block(reason)
             }
 
             // Within all limits — allow freely
@@ -326,7 +346,7 @@ class AppMonitorService : Service() {
                     resetConsumption()
                     sessionTimer.onOverlayShown(now)
                 }
-                if (frozenRecordedTodayMs < 0) {
+                if (pip == null && frozenRecordedTodayMs < 0) {
                     frozenRecordedTodayMs = rawRecordedTodayMs
                     frozenRecordedThisHourMs = rawRecordedThisHourMs
                     frozenAtDayStartMs = dayStartMs
@@ -335,12 +355,7 @@ class AppMonitorService : Service() {
                 val reason = LockRules.blockReason(
                     usedMinutesToday.toInt(), dailyLimit, usedMinutesThisHour.toInt(), hourlyLimit
                 ) ?: ""
-                mainHandler.post {
-                    overlayManager?.showBlockScreen(
-                        foregroundPkg, usedMinutesToday, usedMinutesThisHour,
-                        dailyLimit, hourlyLimit, earnedMinutes, reason, quote
-                    )
-                }
+                block(reason)
             }
         }
 
