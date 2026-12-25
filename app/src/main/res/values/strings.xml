@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Angela\'s Study Lock</string>
+    <string name="pip_closed">Screen time is locked. Study to earn more time.</string>
 </resources>

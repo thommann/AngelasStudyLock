@@ -37,6 +37,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Replaces the picture-in-picture window of a blocked app, then finishes -->
+        <activity
+            android:name=".service.PipCloserActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".service.AppMonitorService"
             android:exported="false"
