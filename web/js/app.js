@@ -127,11 +127,12 @@ function studyView() {
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
       <article class="card question" data-card></article>
-      <div class="actions">${st.revealed
+      <div class="actions">
+        <button class="icon-btn warn" data-action="flag" aria-label="Flag">${icon('flag')}</button>
+        ${st.revealed
         ? `<button class="btn outline warn" data-action="wrong">${icon('close', 20)} Wrong</button>
            <button class="btn primary" data-action="correct">${icon('check', 20)} Correct</button>`
-        : `<button class="icon-btn warn" data-action="flag" aria-label="Flag">${icon('flag')}</button>
-           <button class="btn primary grow" data-action="reveal">Show Answer</button>
+        : `<button class="btn primary grow" data-action="reveal">Show Answer</button>
            <button class="icon-btn" data-action="skip" aria-label="Skip">${icon('close')}</button>`}
       </div>`;
   }

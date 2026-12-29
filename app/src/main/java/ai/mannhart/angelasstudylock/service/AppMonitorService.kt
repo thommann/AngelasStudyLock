@@ -37,7 +37,8 @@ class AppMonitorService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlayManager: BlockOverlayManager? = null
-    private val pipBlocker by lazy { PipBlocker(this) }
+    private val mediaStopper by lazy { MediaStopper(this) }
+    private val pipBlocker by lazy { PipBlocker(this, mediaStopper) }
     private var isMonitoring = false
 
     @Inject lateinit var blockConfigRepository: BlockConfigRepository
@@ -277,6 +278,7 @@ class AppMonitorService : Service() {
 
         fun block(reason: String) {
             mainHandler.post {
+                mediaStopper.stopIfPlaying()
                 if (pip != null) {
                     overlayManager?.hideBlockScreen()
                     pipBlocker.block(pip, now)
