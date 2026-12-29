@@ -1,6 +1,9 @@
 package ai.mannhart.angelasstudylock.util
 
+import ai.mannhart.angelasstudylock.service.MediaAccessService
 import android.app.AppOpsManager
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -30,6 +33,14 @@ object PermissionHelper {
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    /** Notification access, which includes control over the media of other apps. Optional. */
+    fun hasMediaAccess(context: Context): Boolean {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        return nm.isNotificationListenerAccessGranted(mediaAccessComponent(context))
+    }
+
+    fun mediaAccessComponent(context: Context) = ComponentName(context, MediaAccessService::class.java)
+
     fun allPermissionsGranted(context: Context): Boolean {
         return hasUsageStatsPermission(context)
                 && hasOverlayPermission(context)
@@ -44,6 +55,13 @@ object PermissionHelper {
         return Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:${context.packageName}")
+        )
+    }
+
+    fun mediaAccessSettingsIntent(context: Context): Intent {
+        return Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+            mediaAccessComponent(context).flattenToString()
         )
     }
 

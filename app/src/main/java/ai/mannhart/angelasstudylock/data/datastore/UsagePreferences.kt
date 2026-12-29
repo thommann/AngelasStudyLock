@@ -28,6 +28,7 @@ class UsagePreferences @Inject constructor(
         val TOTAL_ANSWERED_TODAY = intPreferencesKey("total_answered_today")
         val LAST_RESET_DATE = stringPreferencesKey("last_reset_date")
         val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
+        val MEDIA_ACCESS_SKIPPED = booleanPreferencesKey("media_access_skipped")
         val MINUTES_PER_CORRECT = intPreferencesKey("minutes_per_correct")
         val STREAK_LENGTH = intPreferencesKey("streak_length")
         val STREAK_BONUS = intPreferencesKey("streak_bonus")
@@ -45,6 +46,7 @@ class UsagePreferences @Inject constructor(
     val currentStreak: Flow<Int> = dataStore.data.map { it[CURRENT_STREAK] ?: 0 }
     val totalAnsweredToday: Flow<Int> = dataStore.data.map { it[TOTAL_ANSWERED_TODAY] ?: 0 }
     val serviceEnabled: Flow<Boolean> = dataStore.data.map { it[SERVICE_ENABLED] ?: false }
+    val mediaAccessSkipped: Flow<Boolean> = dataStore.data.map { it[MEDIA_ACCESS_SKIPPED] ?: false }
     val minutesPerCorrect: Flow<Int> = dataStore.data.map { it[MINUTES_PER_CORRECT] ?: DEFAULT_MINUTES_PER_CORRECT }
     val streakLength: Flow<Int> = dataStore.data.map { it[STREAK_LENGTH] ?: DEFAULT_STREAK_LENGTH }
     val streakBonus: Flow<Int> = dataStore.data.map { it[STREAK_BONUS] ?: DEFAULT_STREAK_BONUS }
@@ -78,6 +80,10 @@ class UsagePreferences @Inject constructor(
 
     suspend fun setServiceEnabled(enabled: Boolean) {
         dataStore.edit { it[SERVICE_ENABLED] = enabled }
+    }
+
+    suspend fun setMediaAccessSkipped(skipped: Boolean) {
+        dataStore.edit { it[MEDIA_ACCESS_SKIPPED] = skipped }
     }
 
     suspend fun setMinutesPerCorrect(minutes: Int) {

@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Button
@@ -59,6 +62,7 @@ fun PermissionOnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -78,7 +82,7 @@ fun PermissionOnboardingScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "The following permissions are required for app blocking to work.",
+                text = "App blocking needs the following permissions to work.",
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp
@@ -119,22 +123,42 @@ fun PermissionOnboardingScreen(
                 granted = state.hasNotifications,
                 onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
             )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PermissionRow(
+                icon = Icons.Default.MusicOff,
+                title = "Notification Access (optional)",
+                description = "Pause blocked apps that play in the background, and leave other " +
+                    "apps' music alone. Notifications are not read.",
+                granted = state.hasMediaAccess,
+                onClick = { context.startActivity(PermissionHelper.mediaAccessSettingsIntent(context)) }
+            )
+            if (!state.hasMediaAccess) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "If Android says the setting is restricted: open App info for " +
+                        "StudyLock, tap \u22EE, then \"Allow restricted settings\".",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp
+                )
+            }
 
             Spacer(modifier = Modifier.height(48.dp))
 
             if (state.allGranted) {
+                // Shown until notification access is granted or skipped
                 Button(
-                    onClick = { viewModel.onAllPermissionsGranted() },
+                    onClick = { viewModel.skipMediaAccess() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text("Continue", fontSize = 16.sp)
+                    Text("Continue without it", fontSize = 16.sp)
                 }
             } else {
                 Text(
-                    text = "Grant all permissions to continue",
+                    text = "Grant all required permissions to continue",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )

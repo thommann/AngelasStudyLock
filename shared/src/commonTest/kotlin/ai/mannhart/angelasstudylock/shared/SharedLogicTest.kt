@@ -63,6 +63,18 @@ class SharedLogicTest {
     }
 
     @Test
+    fun lockedByScheduleOrLimits() {
+        // within the limits
+        assertFalse(LockRules.isLocked(false, 0, 10, 30, 5, 15))
+        // over a limit: locked unless there is earned time
+        assertTrue(LockRules.isLocked(false, 0, 30, 30, 5, 15))
+        assertTrue(LockRules.isLocked(false, 0, 20, 30, 15, 15))
+        assertFalse(LockRules.isLocked(false, 3, 30, 30, 15, 15))
+        // the schedule ignores earned time
+        assertTrue(LockRules.isLocked(true, 3, 0, 30, 0, 15))
+    }
+
+    @Test
     fun albumPaths() {
         assertEquals("Math", AlbumPaths.leafName("Science::Math"))
         assertEquals(1, AlbumPaths.depth("Science::Math"))

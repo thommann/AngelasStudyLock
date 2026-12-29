@@ -78,14 +78,10 @@ fun StudyLockApp() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    if (!onboardingState.allGranted || !onboardingState.onboardingComplete) {
-        if (!onboardingState.allGranted) {
-            PermissionOnboardingScreen(viewModel = onboardingViewModel)
-        } else {
-            onboardingViewModel.onAllPermissionsGranted()
-        }
-    } else {
+    if (onboardingState.onboardingComplete) {
         MainNavigation()
+    } else if (onboardingState.loaded) {
+        PermissionOnboardingScreen(viewModel = onboardingViewModel)
     }
 }
 

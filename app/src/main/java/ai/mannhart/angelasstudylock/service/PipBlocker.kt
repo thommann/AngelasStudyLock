@@ -21,7 +21,7 @@ class PipBlocker(private val context: Context, private val mediaStopper: MediaSt
     private var lastAttemptMs = 0L
 
     /** Call on every tick on which [target] is in PiP and must be blocked. */
-    fun block(target: PipTracker.Pip, now: Long) {
+    fun block(target: PipTracker.Pip, blockedPackages: Collection<String>, now: Long) {
         if (target != pip) {
             pip = target
             attempts = 0
@@ -32,7 +32,7 @@ class PipBlocker(private val context: Context, private val mediaStopper: MediaSt
         attempts++
         Log.d(TAG, "Closing PiP of ${target.packageName}, attempt $attempts")
 
-        if (attempts > 1) mediaStopper.stop()
+        if (attempts > 1) mediaStopper.stop(blockedPackages, evenIfSilent = true)
         // Don't keep interrupting the user if closing the window doesn't work
         if (attempts <= MAX_CLOSE_ATTEMPTS) {
             context.startActivity(PipCloserActivity.intent(context))
