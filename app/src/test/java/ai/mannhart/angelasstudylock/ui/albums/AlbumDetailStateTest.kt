@@ -35,7 +35,7 @@ class AlbumDetailStateTest {
         fun inFolder(folder: String) =
             state.copy(target = AlbumDetailTarget.Flagged(folder)).visibleQuestions(allFilters)
         assertEquals(listOf(flagged), inFolder(FlagReasons.MISTAKE))
-        assertEquals(listOf(old), inFolder(FlagReasons.OTHER_FOLDER))
+        assertEquals(listOf(old), inFolder(FlagReasons.OTHER))
         assertEquals(emptyList<Question>(), inFolder("Question has no answer"))
     }
 

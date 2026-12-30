@@ -64,7 +64,7 @@ data class AlbumDetailState(
     /** Subfolders of the Flagged folder with their number of questions. */
     fun flagFolders(): List<Pair<String, Int>> {
         val counts = questions.groupingBy { FlagReasons.folder(it.flagReason) }.eachCount()
-        return FlagReasons.folders(questions.map { it.flagReason }.toTypedArray()).map { it to (counts[it] ?: 0) }
+        return FlagReasons.all.map { it to (counts[it] ?: 0) }
     }
 }
 

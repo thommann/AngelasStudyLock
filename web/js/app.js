@@ -169,6 +169,7 @@ function flagModal() {
   const m = ui.modal;
   return `<div class="dialog"><h2>Flag Question</h2><p class="muted">Select a reason:</p>
     ${FlagReasons.all.map((r) => `<button class="btn outline block${m.reason === r ? ' selected' : ''}" data-action="flag-reason" data-reason="${e(r)}">${e(r)}</button>`).join('')}
+    ${m.reason === FlagReasons.OTHER ? `<textarea id="flag-description" placeholder="Describe the issue (optional)" rows="2">${e(m.description || '')}</textarea>` : ''}
     <div class="dialog-buttons"><button class="btn text" data-action="close-modal">Cancel</button>
     <button class="btn text" data-action="flag-confirm" ${m.reason ? '' : 'disabled'}>Flag</button></div></div>`;
 }
@@ -281,7 +282,7 @@ const flagCard = (name, count, attrs) => `<div class="card album-card" ${attrs} 
   <div class="grow"><b>${e(name)}</b></div><b class="count warn">${count}</b></div>`;
 
 function flagFoldersHtml(questions) {
-  return FlagReasons.folders(questions.map((q) => q.flagReason)).map((folder) => {
+  return FlagReasons.all.map((folder) => {
     const count = questions.filter((q) => FlagReasons.folder(q.flagReason) === folder).length;
     return flagCard(folder, count, `data-action="open-flag-folder" data-folder="${e(folder)}"`);
   }).join('');
@@ -578,14 +579,16 @@ const actions = {
   },
   flag() { ui.modal = { type: 'flag', reason: null }; renderModal(); },
   'flag-reason'(el) {
+    ui.modal.description = document.getElementById('flag-description')?.value ?? ui.modal.description;
     ui.modal.reason = el.dataset.reason;
     renderModal();
   },
   async 'flag-confirm'() {
     const { reason } = ui.modal;
     if (!reason) return;
+    const description = document.getElementById('flag-description')?.value || '';
     ui.modal = null;
-    await S.flagQuestion(ui.study.current, reason);
+    await S.flagQuestion(ui.study.current, FlagReasons.withDescription(reason, description));
     loadNextQuestion();
     render();
   },

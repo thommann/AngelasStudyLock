@@ -82,8 +82,10 @@ class SharedLogicTest {
         assertEquals("Other", FlagReasons.folder("Duplicate question"))
         assertEquals("Other", FlagReasons.folder(null))
 
-        assertEquals(4, FlagReasons.folders(arrayOf(FlagReasons.MISTAKE)).size)
-        assertEquals("Other", FlagReasons.folders(arrayOf("my own reason")).last())
+        assertEquals("Other", FlagReasons.withDescription("Other", "  "))
+        assertEquals("Blurry image", FlagReasons.withDescription("Other", " Blurry image "))
+        assertEquals("Other", FlagReasons.folder("Blurry image"))
+        assertEquals(FlagReasons.MISTAKE, FlagReasons.withDescription(FlagReasons.MISTAKE, "ignored"))
     }
 
     @Test

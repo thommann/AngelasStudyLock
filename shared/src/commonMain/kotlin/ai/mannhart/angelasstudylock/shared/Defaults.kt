@@ -39,24 +39,25 @@ object Defaults {
 object FlagReasons {
     const val MISTAKE = "Question may contain a mistake"
 
+    /** Can be described in the user's own words, which are then stored as the reason. */
+    const val OTHER = "Other"
+
     val all: Array<String> = arrayOf(
         "Question has no answer",
         "Question from another semester",
         MISTAKE,
-        "Question is incomplete"
+        "Question is incomplete",
+        OTHER
     )
-
-    /** Folder for questions flagged with a reason that is no longer offered. */
-    const val OTHER_FOLDER = "Other"
 
     /** The subfolder for a question flagged with [reason]. */
     fun folder(reason: String?): String = when (reason) {
         in all -> reason!!
         "Mistake in question/answer" -> MISTAKE // the name before there were subfolders
-        else -> OTHER_FOLDER
+        else -> OTHER
     }
 
-    /** Subfolders to show for the flagged questions' [reasons]: "Other" only if it's needed. */
-    fun folders(reasons: Array<String?>): Array<String> =
-        if (reasons.any { folder(it) == OTHER_FOLDER }) all + OTHER_FOLDER else all
+    /** The reason to store for the chosen one, with an optional [description] for "Other". */
+    fun withDescription(reason: String, description: String): String =
+        if (reason == OTHER) description.trim().ifEmpty { OTHER } else reason
 }

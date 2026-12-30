@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -427,12 +428,13 @@ private fun FlagDialog(
 ) {
     val reasons = FlagReasons.all
     var selectedReason by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Flag Question") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text("Select a reason:", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
                 reasons.forEach { reason ->
@@ -450,11 +452,20 @@ private fun FlagDialog(
                         Text(reason, fontSize = 13.sp)
                     }
                 }
+                if (selectedReason == FlagReasons.OTHER) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        placeholder = { Text("Describe the issue (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(selectedReason) },
+                onClick = { onConfirm(FlagReasons.withDescription(selectedReason, description)) },
                 enabled = selectedReason.isNotBlank()
             ) {
                 Text("Flag")
