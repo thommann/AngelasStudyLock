@@ -2,6 +2,7 @@ package ai.mannhart.angelasstudylock.ui.albums
 
 import ai.mannhart.angelasstudylock.shared.Rewards
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
+import ai.mannhart.angelasstudylock.shared.FlagReasons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +114,7 @@ fun AlbumsScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         if (detail.target != null) {
-            BackHandler { viewModel.clearSelection() }
+            BackHandler { viewModel.navigateUp() }
             AlbumDetailView(
                 detail = detail,
                 viewModel = viewModel,
@@ -289,33 +290,11 @@ private fun AlbumOverview(
 
         if (state.flaggedCount > 0) {
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.selectFlagged() },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Flag,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                        Text("Flagged", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            "${state.flaggedCount}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                    }
-                }
+                FlagFolderCard(
+                    name = "Flagged",
+                    count = state.flaggedCount,
+                    onClick = { viewModel.selectFlagged() }
+                )
             }
         }
 
@@ -568,7 +547,7 @@ private fun AlbumDetailView(
     val title = when (target) {
         is AlbumDetailTarget.RealAlbum -> target.album.name
         is AlbumDetailTarget.Uncategorized -> "Uncategorized"
-        is AlbumDetailTarget.Flagged -> "Flagged"
+        is AlbumDetailTarget.Flagged -> target.folder ?: "Flagged"
     }
     var showOverflow by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
@@ -580,7 +559,7 @@ private fun AlbumDetailView(
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { viewModel.clearSelection() }) {
+            IconButton(onClick = { viewModel.navigateUp() }) {
                 Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Back")
             }
             Spacer(modifier = Modifier.width(4.dp))
@@ -653,7 +632,13 @@ private fun AlbumDetailView(
             detail.visibleQuestions(selectedStatuses)
         }
 
-        if (filteredQuestions.isEmpty()) {
+        if (target is AlbumDetailTarget.Flagged && target.folder == null) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(detail.flagFolders(), key = { it.first }) { (folder, count) ->
+                    FlagFolderCard(name = folder, count = count, onClick = { viewModel.selectFlagFolder(folder) })
+                }
+            }
+        } else if (filteredQuestions.isEmpty()) {
             Text(
                 text = "No questions",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -798,6 +783,42 @@ private fun QuestionEditDialog(
     )
 }
 
+/** The Flagged folder or one of its subfolders */
+@Composable
+private fun FlagFolderCard(name: String, count: Int, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Flag,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                name,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            Text(
+                "$count",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
+    }
+}
+
 @Composable
 private fun QuestionCard(
     question: Question,
@@ -833,6 +854,17 @@ private fun QuestionCard(
                         StudyStatus.MASTERED -> MaterialTheme.colorScheme.onPrimaryContainer
                         StudyStatus.FLAGGED -> MaterialTheme.colorScheme.onTertiaryContainer
                     }
+                )
+            }
+
+            // Reasons that have no folder of their own
+            val flagReason = question.flagReason
+            if (question.isFlagged && flagReason != null && FlagReasons.folder(flagReason) != flagReason) {
+                Text(
+                    text = flagReason,
+                    modifier = Modifier.padding(top = 4.dp),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.tertiary
                 )
             }
 

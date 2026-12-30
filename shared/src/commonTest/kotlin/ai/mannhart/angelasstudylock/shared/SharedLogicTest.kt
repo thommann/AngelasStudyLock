@@ -75,6 +75,18 @@ class SharedLogicTest {
     }
 
     @Test
+    fun flagFolders() {
+        for (reason in FlagReasons.all) assertEquals(reason, FlagReasons.folder(reason))
+        // reasons from before there were subfolders
+        assertEquals(FlagReasons.MISTAKE, FlagReasons.folder("Mistake in question/answer"))
+        assertEquals("Other", FlagReasons.folder("Duplicate question"))
+        assertEquals("Other", FlagReasons.folder(null))
+
+        assertEquals(4, FlagReasons.folders(arrayOf(FlagReasons.MISTAKE)).size)
+        assertEquals("Other", FlagReasons.folders(arrayOf("my own reason")).last())
+    }
+
+    @Test
     fun albumPaths() {
         assertEquals("Math", AlbumPaths.leafName("Science::Math"))
         assertEquals(1, AlbumPaths.depth("Science::Math"))

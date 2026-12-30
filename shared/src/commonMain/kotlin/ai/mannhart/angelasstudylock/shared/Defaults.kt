@@ -32,13 +32,31 @@ object Defaults {
 
     /** Short day names, index 0 = Monday (ISO day 1). */
     val dayNames: Array<String> = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+}
 
-    /** Reasons offered when flagging a question. "Other" asks for free text. */
-    val flagReasons: Array<String> = arrayOf(
-        "Mistake in question/answer",
-        "Wrong topic group",
-        "Duplicate question",
-        "Other"
+/** Reasons for flagging a question. Each one is a subfolder of the Flagged folder. */
+@JsExport
+object FlagReasons {
+    const val MISTAKE = "Question may contain a mistake"
+
+    val all: Array<String> = arrayOf(
+        "Question has no answer",
+        "Question from another semester",
+        MISTAKE,
+        "Question is incomplete"
     )
-    const val FLAG_REASON_OTHER = "Other"
+
+    /** Folder for questions flagged with a reason that is no longer offered. */
+    const val OTHER_FOLDER = "Other"
+
+    /** The subfolder for a question flagged with [reason]. */
+    fun folder(reason: String?): String = when (reason) {
+        in all -> reason!!
+        "Mistake in question/answer" -> MISTAKE // the name before there were subfolders
+        else -> OTHER_FOLDER
+    }
+
+    /** Subfolders to show for the flagged questions' [reasons]: "Other" only if it's needed. */
+    fun folders(reasons: Array<String?>): Array<String> =
+        if (reasons.any { folder(it) == OTHER_FOLDER }) all + OTHER_FOLDER else all
 }

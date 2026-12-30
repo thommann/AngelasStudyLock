@@ -1,7 +1,7 @@
 package ai.mannhart.angelasstudylock.ui.study
 
 import ai.mannhart.angelasstudylock.shared.CardDocument
-import ai.mannhart.angelasstudylock.shared.Defaults
+import ai.mannhart.angelasstudylock.shared.FlagReasons
 import ai.mannhart.angelasstudylock.shared.AlbumPaths
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -426,9 +425,8 @@ private fun FlagDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    val reasons = Defaults.flagReasons.toList()
+    val reasons = FlagReasons.all
     var selectedReason by remember { mutableStateOf("") }
-    var customReason by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -452,24 +450,12 @@ private fun FlagDialog(
                         Text(reason, fontSize = 13.sp)
                     }
                 }
-                if (selectedReason == Defaults.FLAG_REASON_OTHER) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextField(
-                        value = customReason,
-                        onValueChange = { customReason = it },
-                        placeholder = { Text("Describe the issue") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    val reason = if (selectedReason == Defaults.FLAG_REASON_OTHER) customReason else selectedReason
-                    if (reason.isNotBlank()) onConfirm(reason)
-                },
-                enabled = selectedReason.isNotBlank() && (selectedReason != Defaults.FLAG_REASON_OTHER || customReason.isNotBlank())
+                onClick = { onConfirm(selectedReason) },
+                enabled = selectedReason.isNotBlank()
             ) {
                 Text("Flag")
             }
