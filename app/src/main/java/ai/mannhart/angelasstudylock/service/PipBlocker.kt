@@ -11,17 +11,19 @@ import android.util.Log
  * the whole phone with it. Android has no API to close another app's PiP window, but it
  * only shows one at a time, so [PipCloserActivity] briefly takes its place.
  *
- * If the window survives that (e.g. PiP was switched off for StudyLock in the settings),
- * [MediaStopper] makes the player pause, even if it is muted.
+ * If the window survives that (e.g. PiP was switched off for StudyLock in the settings), it
+ * is left alone. Taking the audio focus to pause it would also pause music from apps that
+ * aren't blocked, again and again, even if there is no window: an app that is slow to stop
+ * looks the same (see [PipTracker]).
  */
-class PipBlocker(private val context: Context, private val mediaStopper: MediaStopper) {
+class PipBlocker(private val context: Context) {
 
     private var pip: PipTracker.Pip? = null
     private var attempts = 0
     private var lastAttemptMs = 0L
 
     /** Call on every tick on which [target] is in PiP and must be blocked. */
-    fun block(target: PipTracker.Pip, blockedPackages: Collection<String>, now: Long) {
+    fun block(target: PipTracker.Pip, now: Long) {
         if (target != pip) {
             pip = target
             attempts = 0
@@ -32,7 +34,6 @@ class PipBlocker(private val context: Context, private val mediaStopper: MediaSt
         attempts++
         Log.d(TAG, "Closing PiP of ${target.packageName}, attempt $attempts")
 
-        if (attempts > 1) mediaStopper.stop(blockedPackages, evenIfSilent = true)
         // Don't keep interrupting the user if closing the window doesn't work
         if (attempts <= MAX_CLOSE_ATTEMPTS) {
             context.startActivity(PipCloserActivity.intent(context))

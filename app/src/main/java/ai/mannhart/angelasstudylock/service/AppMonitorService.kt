@@ -38,7 +38,7 @@ class AppMonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlayManager: BlockOverlayManager? = null
     private val mediaStopper by lazy { MediaStopper(this) }
-    private val pipBlocker by lazy { PipBlocker(this, mediaStopper) }
+    private val pipBlocker by lazy { PipBlocker(this) }
     private var isMonitoring = false
 
     @Inject lateinit var blockConfigRepository: BlockConfigRepository
@@ -182,6 +182,7 @@ class AppMonitorService : Service() {
         val hourlyLimit = cachedHourlyLimit
         val earnedMinutes = usagePreferences.earnedMinutes.first()
         val blockedPackages = cachedBlockedPackages
+        mediaStopper.track(blockedAppOnScreen = resumedPkg in blockedPackages)
 
         // A blocked app playing in a picture-in-picture window counts as being in use, even
         // though the launcher or another app is in the foreground.
@@ -304,11 +305,12 @@ class AppMonitorService : Service() {
 
         fun block(reason: String) {
             mainHandler.post {
-                mediaStopper.stop(blockedPackages)
                 if (pip != null) {
+                    mediaStopper.pauseBlocked(blockedPackages)
                     overlayManager?.hideBlockScreen()
-                    pipBlocker.block(pip, blockedPackages, now)
+                    pipBlocker.block(pip, now)
                 } else {
+                    mediaStopper.stop(blockedPackages)
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote
