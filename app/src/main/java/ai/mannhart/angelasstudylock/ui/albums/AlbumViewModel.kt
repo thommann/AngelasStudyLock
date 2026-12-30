@@ -1,6 +1,7 @@
 package ai.mannhart.angelasstudylock.ui.albums
 
 import ai.mannhart.angelasstudylock.shared.Defaults
+import ai.mannhart.angelasstudylock.shared.FlagReasons
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
@@ -40,7 +41,8 @@ data class AlbumsScreenState(
 sealed class AlbumDetailTarget {
     data class RealAlbum(val album: Album) : AlbumDetailTarget()
     data object Uncategorized : AlbumDetailTarget()
-    data object Flagged : AlbumDetailTarget()
+    /** The Flagged folder, or its subfolder [folder] (see [FlagReasons]) */
+    data class Flagged(val folder: String? = null) : AlbumDetailTarget()
 }
 
 data class AlbumDetailState(
@@ -48,7 +50,23 @@ data class AlbumDetailState(
     val questions: List<Question> = emptyList(),
     val showRenameDialog: Boolean = false,
     val showDeleteDialog: Boolean = false,
-)
+) {
+    /**
+     * The questions to list. The status filter doesn't apply to flagged questions, as it has
+     * no option for them.
+     */
+    fun visibleQuestions(selectedStatuses: Set<StudyStatus>): List<Question> = when {
+        target !is AlbumDetailTarget.Flagged -> questions.filter { it.studyStatus in selectedStatuses }
+        target.folder == null -> questions
+        else -> questions.filter { FlagReasons.folder(it.flagReason) == target.folder }
+    }
+
+    /** Subfolders of the Flagged folder with their number of questions. */
+    fun flagFolders(): List<Pair<String, Int>> {
+        val counts = questions.groupingBy { FlagReasons.folder(it.flagReason) }.eachCount()
+        return FlagReasons.all.map { it to (counts[it] ?: 0) }
+    }
+}
 
 @HiltViewModel
 class AlbumViewModel @Inject constructor(
@@ -119,12 +137,26 @@ class AlbumViewModel @Inject constructor(
     }
 
     fun selectFlagged() {
-        _detail.update { it.copy(target = AlbumDetailTarget.Flagged, questions = emptyList()) }
+        _detail.update { it.copy(target = AlbumDetailTarget.Flagged(), questions = emptyList()) }
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
             questionRepository.getFlagged().collect { questions ->
                 _detail.update { it.copy(questions = questions) }
             }
+        }
+    }
+
+    fun selectFlagFolder(folder: String) {
+        _detail.update { it.copy(target = AlbumDetailTarget.Flagged(folder)) }
+    }
+
+    /** One level up: from a flag subfolder to the Flagged folder, else to the overview. */
+    fun navigateUp() {
+        val target = _detail.value.target
+        if (target is AlbumDetailTarget.Flagged && target.folder != null) {
+            _detail.update { it.copy(target = AlbumDetailTarget.Flagged()) }
+        } else {
+            clearSelection()
         }
     }
 

@@ -38,6 +38,14 @@ object LockRules {
         }
     }
 
+    /** Whether blocked apps are locked: always by schedule, by a limit only without earned time. */
+    fun isLocked(
+        inBlockWindow: Boolean, earnedMinutes: Int,
+        usedMinutesToday: Int, dailyLimit: Int,
+        usedMinutesThisHour: Int, hourlyLimit: Int
+    ): Boolean = inBlockWindow ||
+        (earnedMinutes <= 0 && blockReason(usedMinutesToday, dailyLimit, usedMinutesThisHour, hourlyLimit) != null)
+
     const val SCHEDULE_BLOCK_REASON = "Blocked by schedule"
 
     /** "HH:MM" for display. */

@@ -4,6 +4,7 @@ import * as K from './shared/shared.mjs';
 
 export const StudyStatus = K.StudyStatus;
 export const Defaults = K.Defaults.getInstance();
+export const FlagReasons = K.FlagReasons.getInstance();
 export const StudyRules = K.StudyRules.getInstance();
 export const Rewards = K.Rewards.getInstance();
 export const LockRules = K.LockRules.getInstance();

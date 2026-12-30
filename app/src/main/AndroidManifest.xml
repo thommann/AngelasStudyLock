@@ -59,6 +59,20 @@
                 android:value="App usage monitoring for study-based screen time blocking" />
         </service>
 
+        <!-- Notification access, needed to see and pause the media of blocked apps -->
+        <service
+            android:name=".service.MediaAccessService"
+            android:exported="false"
+            android:label="@string/media_access_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
+
         <receiver
             android:name=".service.BootReceiver"
             android:exported="true">

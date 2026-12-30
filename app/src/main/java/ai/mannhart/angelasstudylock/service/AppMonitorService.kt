@@ -37,6 +37,7 @@ class AppMonitorService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlayManager: BlockOverlayManager? = null
+    private val mediaStopper by lazy { MediaStopper(this) }
     private val pipBlocker by lazy { PipBlocker(this) }
     private var isMonitoring = false
 
@@ -131,6 +132,12 @@ class AppMonitorService : Service() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Error in monitoring loop", e)
                 }
+                try {
+                    // Also with the screen off, when audio can go on playing
+                    pauseBlockedBackgroundMedia()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error pausing media", e)
+                }
                 val interval = if (screenOn) 1000L else 5000L
                 delay(interval)
             }
@@ -147,6 +154,26 @@ class AppMonitorService : Service() {
         }
     }
 
+    /**
+     * Pauses blocked apps that play in the background while they are locked, where there is no
+     * block screen. Needs notification access. Listening doesn't count as usage.
+     */
+    private suspend fun pauseBlockedBackgroundMedia() {
+        refreshCacheIfNeeded()
+        val blockedPackages = cachedBlockedPackages
+        if (!mediaStopper.isBlockedMediaPlaying(blockedPackages)) return
+
+        val locked = LockRules.isLocked(
+            inBlockWindow = blockConfigRepository.isCurrentlyInBlockWindow(),
+            earnedMinutes = usagePreferences.earnedMinutes.first(),
+            usedMinutesToday = UsageStatsHelper.getTotalBlockedUsageToday(applicationContext, blockedPackages).toMinutes().toInt(),
+            dailyLimit = cachedDailyLimit,
+            usedMinutesThisHour = UsageStatsHelper.getTotalBlockedUsageThisHour(applicationContext, blockedPackages).toMinutes().toInt(),
+            hourlyLimit = cachedHourlyLimit
+        )
+        if (locked) mediaStopper.pauseBlocked(blockedPackages)
+    }
+
     private suspend fun checkForegroundApp() {
         refreshCacheIfNeeded()
         val resumedPkg = UsageStatsHelper.getCurrentForegroundPackage(applicationContext)
@@ -155,6 +182,7 @@ class AppMonitorService : Service() {
         val hourlyLimit = cachedHourlyLimit
         val earnedMinutes = usagePreferences.earnedMinutes.first()
         val blockedPackages = cachedBlockedPackages
+        mediaStopper.track(blockedAppOnScreen = resumedPkg in blockedPackages)
 
         // A blocked app playing in a picture-in-picture window counts as being in use, even
         // though the launcher or another app is in the foreground.
@@ -278,9 +306,11 @@ class AppMonitorService : Service() {
         fun block(reason: String) {
             mainHandler.post {
                 if (pip != null) {
+                    mediaStopper.pauseBlocked(blockedPackages)
                     overlayManager?.hideBlockScreen()
                     pipBlocker.block(pip, now)
                 } else {
+                    mediaStopper.stop(blockedPackages)
                     overlayManager?.showBlockScreen(
                         foregroundPkg, usedMinutesToday, usedMinutesThisHour,
                         dailyLimit, hourlyLimit, earnedMinutes, reason, quote

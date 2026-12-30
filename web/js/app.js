@@ -4,7 +4,7 @@
 import * as S from './store.js';
 import { requestPersistence } from './db.js';
 import {
-  Defaults, AlbumPaths, CardDocument, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
+  Defaults, FlagReasons, AlbumPaths, CardDocument, LockRules, Palette, StudyStatus, COUNTED_STATUSES, status,
 } from './kotlin.js';
 import { icon } from './icons.js';
 import { richHtml, hydrateMedia, escapeHtml, forgetMedia } from './html.js';
@@ -28,7 +28,7 @@ const ui = {
   study: { current: null, revealed: false, selected: new Set(), lastEarned: 0, loaded: false, allOnCooldown: false },
   questions: {
     view: 'overview', // overview | detail | import
-    target: null,     // { kind: 'album', id } | { kind: 'uncategorized' } | { kind: 'flagged' }
+    target: null,     // { kind: 'album', id } | { kind: 'uncategorized' } | { kind: 'flagged', folder?: string }
     statuses: new Set(COUNTED_STATUSES.map((s) => s.name)),
     collapsed: new Set(),
     importing: false,
@@ -127,11 +127,12 @@ function studyView() {
     html += `<div class="badges">${albumName ? `<span class="pill album">${e(albumName)}</span>` : ''}
       <span class="pill status">${e(status(q.studyStatus).displayName)}</span></div>
       <article class="card question" data-card></article>
-      <div class="actions">${st.revealed
+      <div class="actions">
+        <button class="icon-btn warn" data-action="flag" aria-label="Flag">${icon('flag')}</button>
+        ${st.revealed
         ? `<button class="btn outline warn" data-action="wrong">${icon('close', 20)} Wrong</button>
            <button class="btn primary" data-action="correct">${icon('check', 20)} Correct</button>`
-        : `<button class="icon-btn warn" data-action="flag" aria-label="Flag">${icon('flag')}</button>
-           <button class="btn primary grow" data-action="reveal">Show Answer</button>
+        : `<button class="btn primary grow" data-action="reveal">Show Answer</button>
            <button class="icon-btn" data-action="skip" aria-label="Skip">${icon('close')}</button>`}
       </div>`;
   }
@@ -166,10 +167,9 @@ function toggleAlbumFilter(id) {
 
 function flagModal() {
   const m = ui.modal;
-  const other = m.reason === Defaults.FLAG_REASON_OTHER;
   return `<div class="dialog"><h2>Flag Question</h2><p class="muted">Select a reason:</p>
-    ${Defaults.flagReasons.map((r) => `<button class="btn outline block${m.reason === r ? ' selected' : ''}" data-action="flag-reason" data-reason="${e(r)}">${e(r)}</button>`).join('')}
-    ${other ? `<textarea id="flag-custom" placeholder="Describe the issue" rows="2">${e(m.custom || '')}</textarea>` : ''}
+    ${FlagReasons.all.map((r) => `<button class="btn outline block${m.reason === r ? ' selected' : ''}" data-action="flag-reason" data-reason="${e(r)}">${e(r)}</button>`).join('')}
+    ${m.reason === FlagReasons.OTHER ? `<textarea id="flag-description" placeholder="Describe the issue (optional)" rows="2">${e(m.description || '')}</textarea>` : ''}
     <div class="dialog-buttons"><button class="btn text" data-action="close-modal">Cancel</button>
     <button class="btn text" data-action="flag-confirm" ${m.reason ? '' : 'disabled'}>Flag</button></div></div>`;
 }
@@ -250,8 +250,7 @@ function questionsOverview() {
     <div class="list">${treeHtml(tree, 0)}
     ${uncatCount ? `<div class="card album-card" data-action="open-uncategorized" role="button">${icon('folder', 20, 'accent')}
       <div class="grow"><b>Uncategorized</b>${statusBar(uncat)}</div><b class="count">${uncatCount}</b></div>` : ''}
-    ${flagged ? `<div class="card album-card" data-action="open-flagged" role="button">${icon('flag', 20, 'warn')}
-      <div class="grow"><b>Flagged</b></div><b class="count warn">${flagged}</b></div>` : ''}
+    ${flagged ? flagCard('Flagged', flagged, 'data-action="open-flagged"') : ''}
     </div>
     <button class="btn outline block" data-action="new-album">${icon('add', 20)} New Album</button>
 
@@ -279,33 +278,43 @@ function questionsOverview() {
   </div>`;
 }
 
+const flagCard = (name, count, attrs) => `<div class="card album-card" ${attrs} role="button">${icon('flag', 20, 'warn')}
+  <div class="grow"><b>${e(name)}</b></div><b class="count warn">${count}</b></div>`;
+
+function flagFoldersHtml(questions) {
+  return FlagReasons.all.map((folder) => {
+    const count = questions.filter((q) => FlagReasons.folder(q.flagReason) === folder).length;
+    return flagCard(folder, count, `data-action="open-flag-folder" data-folder="${e(folder)}"`);
+  }).join('');
+}
+
 function detailQuestions() {
   const t = ui.questions.target;
   const all = [...S.state.questions.values()];
   if (t.kind === 'album') return all.filter((q) => q.albumId === t.id);
   if (t.kind === 'uncategorized') return all.filter((q) => q.albumId == null);
-  return all.filter((q) => q.isFlagged);
+  return all.filter((q) => q.isFlagged && (!t.folder || FlagReasons.folder(q.flagReason) === t.folder));
 }
 
 function questionsDetail() {
   const qs = ui.questions;
   const t = qs.target;
   if (t.kind === 'album' && !S.state.albums.has(t.id)) { qs.view = 'overview'; return questionsOverview(); }
-  const title = t.kind === 'album' ? S.state.albums.get(t.id).name : t.kind === 'uncategorized' ? 'Uncategorized' : 'Flagged';
+  const title = t.kind === 'album' ? S.state.albums.get(t.id).name : t.kind === 'uncategorized' ? 'Uncategorized' : t.folder || 'Flagged';
   const questions = detailQuestions();
   const filtered = questions.filter((q) => qs.statuses.has(q.studyStatus) || (t.kind === 'flagged'));
   const counts = {};
   for (const q of questions) if (!q.isFlagged) counts[q.studyStatus] = (counts[q.studyStatus] || 0) + 1;
 
   return `<div class="screen">
-    <div class="header"><button class="icon-btn" data-action="back-overview" aria-label="Back">${icon('back')}</button>
+    <div class="header"><button class="icon-btn" data-action="back-detail" aria-label="Back">${icon('back')}</button>
       <div class="grow"><h2>${e(AlbumPaths.leafName(title))}</h2><p class="small muted">${filtered.length} questions</p></div>
       ${t.kind === 'album' ? `<button class="icon-btn" data-action="album-menu" aria-label="Options">${icon('more')}</button>` : ''}</div>
     ${Object.keys(counts).length ? statusBar(counts, { labels: true, toggle: true, selected: qs.statuses }) : ''}
-    <div class="list">${filtered.length ? filtered.map((q) => `
+    <div class="list">${t.kind === 'flagged' && !t.folder ? flagFoldersHtml(questions) : filtered.length ? filtered.map((q) => `
       <div class="card q-card">
         <span class="chip status-${q.studyStatus}">${e(status(q.studyStatus).displayName)}</span>
-        ${q.isFlagged && q.flagReason ? `<span class="small warn-text"> ${e(q.flagReason)}</span>` : ''}
+        ${q.isFlagged && q.flagReason && FlagReasons.folder(q.flagReason) !== q.flagReason ? `<span class="small warn-text"> ${e(q.flagReason)}</span>` : ''}
         <div class="rich left">${richHtml(q.questionText)}</div>
         <div class="rich left muted small">${richHtml(q.answerText)}</div>
         <div class="row-end">
@@ -570,16 +579,16 @@ const actions = {
   },
   flag() { ui.modal = { type: 'flag', reason: null }; renderModal(); },
   'flag-reason'(el) {
-    ui.modal.custom = document.getElementById('flag-custom')?.value || ui.modal.custom;
+    ui.modal.description = document.getElementById('flag-description')?.value ?? ui.modal.description;
     ui.modal.reason = el.dataset.reason;
     renderModal();
   },
   async 'flag-confirm'() {
-    const m = ui.modal;
-    const reason = m.reason === Defaults.FLAG_REASON_OTHER ? (document.getElementById('flag-custom')?.value || '').trim() : m.reason;
+    const { reason } = ui.modal;
     if (!reason) return;
+    const description = document.getElementById('flag-description')?.value || '';
     ui.modal = null;
-    await S.flagQuestion(ui.study.current, reason);
+    await S.flagQuestion(ui.study.current, FlagReasons.withDescription(reason, description));
     loadNextQuestion();
     render();
   },
@@ -601,6 +610,11 @@ const actions = {
   'open-album'(el) { openDetail({ kind: 'album', id: Number(el.dataset.id) }); },
   'open-uncategorized'() { openDetail({ kind: 'uncategorized' }); },
   'open-flagged'() { openDetail({ kind: 'flagged' }); },
+  'open-flag-folder'(el) { openDetail({ kind: 'flagged', folder: el.dataset.folder }); },
+  'back-detail'() {
+    if (ui.questions.target.folder) openDetail({ kind: 'flagged' });
+    else actions['back-overview']();
+  },
   'back-overview'() { ui.questions.view = 'overview'; ui.questions.target = null; render(); },
   'new-album'() {
     ui.modal = { type: 'text', title: 'New Album', label: 'Album name (use :: for sub-albums)', confirm: 'Create', onConfirm: (name) => S.getOrCreateAlbum(name) };

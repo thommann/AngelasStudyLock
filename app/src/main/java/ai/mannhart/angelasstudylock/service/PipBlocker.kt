@@ -2,9 +2,6 @@ package ai.mannhart.angelasstudylock.service
 
 import ai.mannhart.angelasstudylock.util.PipTracker
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.util.Log
 
 /**
@@ -14,8 +11,10 @@ import android.util.Log
  * the whole phone with it. Android has no API to close another app's PiP window, but it
  * only shows one at a time, so [PipCloserActivity] briefly takes its place.
  *
- * If the window survives that (e.g. PiP was switched off for StudyLock in the settings),
- * taking the audio focus makes the player pause.
+ * If the window survives that (e.g. PiP was switched off for StudyLock in the settings), it
+ * is left alone. Taking the audio focus to pause it would also pause music from apps that
+ * aren't blocked, again and again, even if there is no window: an app that is slow to stop
+ * looks the same (see [PipTracker]).
  */
 class PipBlocker(private val context: Context) {
 
@@ -35,27 +34,10 @@ class PipBlocker(private val context: Context) {
         attempts++
         Log.d(TAG, "Closing PiP of ${target.packageName}, attempt $attempts")
 
-        if (attempts > 1) pausePlayback()
         // Don't keep interrupting the user if closing the window doesn't work
         if (attempts <= MAX_CLOSE_ATTEMPTS) {
             context.startActivity(PipCloserActivity.intent(context))
         }
-    }
-
-    private fun pausePlayback() {
-        val audioManager = context.getSystemService(AudioManager::class.java)
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build()
-            )
-            .setOnAudioFocusChangeListener { }
-            .build()
-        audioManager.requestAudioFocus(request)
-        // The player has already lost the focus for good; it doesn't get it back by this
-        audioManager.abandonAudioFocusRequest(request)
     }
 
     private companion object {

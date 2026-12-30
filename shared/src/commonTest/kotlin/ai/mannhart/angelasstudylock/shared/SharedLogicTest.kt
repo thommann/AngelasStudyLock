@@ -63,6 +63,32 @@ class SharedLogicTest {
     }
 
     @Test
+    fun lockedByScheduleOrLimits() {
+        // within the limits
+        assertFalse(LockRules.isLocked(false, 0, 10, 30, 5, 15))
+        // over a limit: locked unless there is earned time
+        assertTrue(LockRules.isLocked(false, 0, 30, 30, 5, 15))
+        assertTrue(LockRules.isLocked(false, 0, 20, 30, 15, 15))
+        assertFalse(LockRules.isLocked(false, 3, 30, 30, 15, 15))
+        // the schedule ignores earned time
+        assertTrue(LockRules.isLocked(true, 3, 0, 30, 0, 15))
+    }
+
+    @Test
+    fun flagFolders() {
+        for (reason in FlagReasons.all) assertEquals(reason, FlagReasons.folder(reason))
+        // reasons from before there were subfolders
+        assertEquals(FlagReasons.MISTAKE, FlagReasons.folder("Mistake in question/answer"))
+        assertEquals("Other", FlagReasons.folder("Duplicate question"))
+        assertEquals("Other", FlagReasons.folder(null))
+
+        assertEquals("Other", FlagReasons.withDescription("Other", "  "))
+        assertEquals("Blurry image", FlagReasons.withDescription("Other", " Blurry image "))
+        assertEquals("Other", FlagReasons.folder("Blurry image"))
+        assertEquals(FlagReasons.MISTAKE, FlagReasons.withDescription(FlagReasons.MISTAKE, "ignored"))
+    }
+
+    @Test
     fun albumPaths() {
         assertEquals("Math", AlbumPaths.leafName("Science::Math"))
         assertEquals(1, AlbumPaths.depth("Science::Math"))
