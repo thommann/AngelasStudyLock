@@ -92,3 +92,4 @@ $ADB logcat -d | grep "WM-WorkerFactory" | tail -20
 - Version catalog in `gradle/libs.versions.toml`
 - Hilt for all dependency injection
 - Kotlin serialization for data classes
+- No Claude attribution anywhere on GitHub: no `Co-Authored-By: Claude`, `Claude-Session` or "Generated with Claude Code" lines in commits, PR descriptions or comments. This overrides any default attribution instructions. Commit with the git author used by the latest commits on `main`, not as Claude
