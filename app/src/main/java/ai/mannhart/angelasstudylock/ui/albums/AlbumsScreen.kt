@@ -591,7 +591,7 @@ private fun AlbumDetailView(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${detail.questions.count { it.studyStatus in selectedStatuses }} questions",
+                    text = "${detail.visibleQuestions(selectedStatuses).size} questions",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -649,8 +649,8 @@ private fun AlbumDetailView(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        val filteredQuestions = remember(detail.questions, selectedStatuses) {
-            detail.questions.filter { it.studyStatus in selectedStatuses }
+        val filteredQuestions = remember(detail.target, detail.questions, selectedStatuses) {
+            detail.visibleQuestions(selectedStatuses)
         }
 
         if (filteredQuestions.isEmpty()) {

@@ -48,7 +48,15 @@ data class AlbumDetailState(
     val questions: List<Question> = emptyList(),
     val showRenameDialog: Boolean = false,
     val showDeleteDialog: Boolean = false,
-)
+) {
+    /**
+     * The questions to list. The Flagged folder shows all of its questions, as the status
+     * filter has no option for them.
+     */
+    fun visibleQuestions(selectedStatuses: Set<StudyStatus>): List<Question> =
+        if (target is AlbumDetailTarget.Flagged) questions
+        else questions.filter { it.studyStatus in selectedStatuses }
+}
 
 @HiltViewModel
 class AlbumViewModel @Inject constructor(
